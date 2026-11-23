@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Webshelf</string>
+
+    <!-- Shelf -->
+    <string name="shelf_empty">No web apps yet.\nTap + to add your first one.</string>
+    <string name="shelf_add">Add web app</string>
+    <string name="shelf_delete">Delete</string>
+    <string name="shelf_delete_title">Delete \"%1$s\"?</string>
+    <string name="shelf_delete_message">Its container and all its data (logins, cookies, storage) will be deleted as well.</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Add web app -->
+    <string name="add_title">Add web app</string>
+    <string name="add_url_label">Website or URL</string>
+    <string name="add_url_placeholder">e.g. github.com</string>
+    <string name="add_name_label">Title</string>
+    <string name="add_save">Add</string>
+    <string name="add_error_invalid">Please enter a valid web address.</string>
+    <string name="add_error_http">Only HTTPS websites are supported.</string>
+    <string name="back">Back</string>
+
+    <!-- WebView unsupported -->
+    <string name="unsupported_title">WebView update required</string>
+    <string name="unsupported_message">Webshelf needs a newer version of Android System WebView to keep each web app in its own isolated container. Please update it and restart Webshelf.</string>
+    <string name="unsupported_update">Update WebView</string>
+
+    <!-- Web app -->
+    <string name="webapp_not_found">This web app no longer exists.</string>
+    <string name="webapp_no_handler">No app found to open this link.</string>
+</resources>

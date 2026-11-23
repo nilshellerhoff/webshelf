@@ -1,0 +1,32 @@
+package de.hellerhoff.webshelf.data.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Database(entities = [ContainerEntity::class, WebAppEntity::class], version = 1, exportSchema = true)
+abstract class WebshelfDatabase : RoomDatabase() {
+  abstract fun containerDao(): ContainerDao
+
+  abstract fun webAppDao(): WebAppDao
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+  @Provides
+  @Singleton
+  fun database(@ApplicationContext context: Context): WebshelfDatabase =
+    Room.databaseBuilder(context, WebshelfDatabase::class.java, "webshelf.db").build()
+
+  @Provides fun containerDao(db: WebshelfDatabase): ContainerDao = db.containerDao()
+
+  @Provides fun webAppDao(db: WebshelfDatabase): WebAppDao = db.webAppDao()
+}

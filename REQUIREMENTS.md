@@ -142,7 +142,7 @@ SitePermission(webAppId, origin, permission, granted)
 1. Tracker blocking on by default for new web apps? → **Yes.**
 2. Import conflict handling? → **Skip existing (matched by start URL), add new.**
 3. Should a running web app be lockable (biometric) – e.g. for banking? → **Not in v1.**
-4. App name/icon of Webshelf itself, package name? → **`de.hellerhoff.webshelf`** ❓
+4. ~~Package name~~ → resolved: **`de.hellerhoff.webshelf`** (confirmed 2026-11-23).
 
 ## 10. Decision Log
 
@@ -151,3 +151,5 @@ SitePermission(webAppId, origin, permission, granted)
 | 2026-11-23 | v0.1 initial draft | Initial requirements from user brief |
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
+| 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-23 | M1 implementation notes: one task per web app via `documentLaunchMode="intoExisting"` keyed by a `webshelf://app/<id>` data URI (FR-21); orphaned WebView profiles are deleted on Shelf start / after deletion, retried later if a profile is still in use by an open web app (FR-44); in M1 all http(s) navigation stays in-app until FR-24 lands (M4), non-web schemes are handed to Android; HTTP start URLs are rejected until the per-app opt-in (NFR-6) exists; shelf shows letter icons until favicon fetching (M2) | Implementation of M1 |
