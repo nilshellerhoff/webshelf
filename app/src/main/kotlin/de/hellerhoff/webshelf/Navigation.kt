@@ -9,21 +9,29 @@ import androidx.navigation3.ui.NavDisplay
 import de.hellerhoff.webshelf.ui.add.AddWebAppScreen
 import de.hellerhoff.webshelf.ui.shelf.ShelfScreen
 
+/**
+ * @param sharedUrl if set, Webshelf was opened via "Share" and starts directly in the add flow;
+ *   finishing that flow closes the activity and returns to the sharing app (FR-6).
+ */
 @Composable
-fun MainNavigation(onOpenWebApp: (Long) -> Unit) {
-  val backStack = rememberNavBackStack(Shelf)
+fun MainNavigation(sharedUrl: String?, onOpenWebApp: (Long) -> Unit, onFinish: () -> Unit) {
+  val backStack = if (sharedUrl != null) rememberNavBackStack(AddWebApp(sharedUrl)) else rememberNavBackStack(Shelf)
+
+  fun pop() {
+    if (backStack.size <= 1) onFinish() else backStack.removeLastOrNull()
+  }
 
   NavDisplay(
     backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
+    onBack = { pop() },
     entryDecorators =
       listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
     entryProvider =
       entryProvider {
         entry<Shelf> {
-          ShelfScreen(onOpenWebApp = onOpenWebApp, onAddWebApp = { backStack.add(AddWebApp) })
+          ShelfScreen(onOpenWebApp = onOpenWebApp, onAddWebApp = { backStack.add(AddWebApp()) })
         }
-        entry<AddWebApp> { AddWebAppScreen(onDone = { backStack.removeLastOrNull() }) }
+        entry<AddWebApp> { key -> AddWebAppScreen(initialUrl = key.initialUrl, onDone = { pop() }) }
       },
   )
 }

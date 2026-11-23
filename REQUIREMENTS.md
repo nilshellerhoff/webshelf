@@ -26,9 +26,10 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-1** User enters a domain or URL (e.g. `github.com`, `https://app.example.com/inbox`).
   Missing scheme → `https://`. URL is validated and normalized.
 - **FR-2** Webshelf fetches metadata from the site:
-  - Title: Web App Manifest `name`/`short_name` → `og:site_name` → `<title>`.
-  - Icon: manifest icons → `apple-touch-icon` → `<link rel="icon">` → `/favicon.ico`; prefer largest, square, maskable.
-  - Theme color: manifest `theme_color` / `<meta name="theme-color">`.
+  - Title: manifest `short_name` → manifest `name` → `og:site_name` → `<title>` (short name first because it fits launcher labels).
+  - Icon: candidates from manifest icons, `apple-touch-icon`, `<link rel="icon">`, `/favicon.ico`; icons ≥ 96 px first, maskable preferred among those, then largest. Only https icon URLs; SVG icons are not supported (cannot be decoded natively). Icons are scaled to ≤ 512 px and stored as PNG.
+  - Theme color: manifest `theme_color` → `<meta name="theme-color">` (non-dark variant preferred). Supported formats: hex, `rgb()/rgba()`, `white`/`black`.
+  - Fetching starts automatically ~0.7 s after the URL is typed and shows the icon/title preview; requests use the WebView user agent and go only to the website itself (NFR-4).
 - **FR-3** Title is pre-filled and editable before saving.
 - **FR-4** Default: a **new container** is created. User can instead choose an **existing container**.
 - **FR-5** Checkbox "Add to home screen" in the add flow.
@@ -59,7 +60,7 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-26** Edge-to-edge; system bars tinted with theme color.
 
 ### 3.4 Home-screen shortcuts
-- **FR-30** Pin via `ShortcutManagerCompat.requestPinShortcut` (adaptive icon generated from the fetched/custom icon).
+- **FR-30** Pin via `ShortcutManagerCompat.requestPinShortcut` (adaptive icon generated from the fetched/custom icon: maskable icons mapped to the adaptive safe zone, other icons at half size on white, letter icon as fallback). Available from the add flow (FR-5) and the shelf long-press menu.
 - **FR-31** Shortcut launches the web app directly in its own task.
 - **FR-32** Editing title/icon updates the shortcut; deleting the web app disables it ("Web app was removed").
 
@@ -152,4 +153,5 @@ SitePermission(webAppId, origin, permission, granted)
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-23 | M2: FR-2 title order changed to prefer manifest `short_name`; SVG and http icons excluded; FR-30 adaptive icon rendering defined; shortcut "Add to home screen" also in shelf menu; task icon in Recents uses the web app icon; system bar areas use the theme color, white if none (FR-26). Room schema v2 (auto-migration). Editing title/icon and updating pinned shortcuts (FR-32 update part) is in M3 together with the edit screen | Implementation of M2 |
 | 2026-11-23 | M1 implementation notes: one task per web app via `documentLaunchMode="intoExisting"` keyed by a `webshelf://app/<id>` data URI (FR-21); orphaned WebView profiles are deleted on Shelf start / after deletion, retried later if a profile is still in use by an open web app (FR-44); in M1 all http(s) navigation stays in-app until FR-24 lands (M4), non-web schemes are handed to Android; HTTP start URLs are rejected until the per-app opt-in (NFR-6) exists; shelf shows letter icons until favicon fetching (M2) | Implementation of M1 |

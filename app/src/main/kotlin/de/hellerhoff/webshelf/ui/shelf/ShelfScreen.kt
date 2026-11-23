@@ -1,7 +1,6 @@
 package de.hellerhoff.webshelf.ui.shelf
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,11 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,8 +43,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hellerhoff.webshelf.R
 import de.hellerhoff.webshelf.data.db.WebAppEntity
+import de.hellerhoff.webshelf.ui.WebAppIcon
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
-import kotlin.math.absoluteValue
 
 @Composable
 fun ShelfScreen(
@@ -61,6 +57,7 @@ fun ShelfScreen(
     state = state,
     onOpenWebApp = onOpenWebApp,
     onAddWebApp = onAddWebApp,
+    onAddToHomeScreen = viewModel::addToHomeScreen,
     onDelete = viewModel::delete,
   )
 }
@@ -71,6 +68,7 @@ fun ShelfContent(
   state: ShelfUiState,
   onOpenWebApp: (Long) -> Unit,
   onAddWebApp: () -> Unit,
+  onAddToHomeScreen: (Long) -> Unit,
   onDelete: (Long) -> Unit,
 ) {
   var pendingDelete by remember { mutableStateOf<WebAppEntity?>(null) }
@@ -101,7 +99,9 @@ fun ShelfContent(
             items(state.webApps, key = { it.id }) { app ->
               ShelfItem(
                 webApp = app,
+                canPinShortcut = state.canPinShortcut,
                 onClick = { onOpenWebApp(app.id) },
+                onAddToHomeScreen = { onAddToHomeScreen(app.id) },
                 onDeleteRequest = { pendingDelete = app },
               )
             }
@@ -134,7 +134,13 @@ fun ShelfContent(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShelfItem(webApp: WebAppEntity, onClick: () -> Unit, onDeleteRequest: () -> Unit) {
+private fun ShelfItem(
+  webApp: WebAppEntity,
+  canPinShortcut: Boolean,
+  onClick: () -> Unit,
+  onAddToHomeScreen: () -> Unit,
+  onDeleteRequest: () -> Unit,
+) {
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   Box {
     Column(
@@ -144,7 +150,7 @@ private fun ShelfItem(webApp: WebAppEntity, onClick: () -> Unit, onDeleteRequest
           .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
           .padding(8.dp),
     ) {
-      LetterIcon(webApp.title)
+      WebAppIcon(title = webApp.title, iconPath = webApp.iconPath, maskable = webApp.iconMaskable)
       Text(
         text = webApp.title,
         style = MaterialTheme.typography.bodySmall,
@@ -155,6 +161,15 @@ private fun ShelfItem(webApp: WebAppEntity, onClick: () -> Unit, onDeleteRequest
       )
     }
     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+      if (canPinShortcut) {
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.add_to_home_screen)) },
+          onClick = {
+            menuOpen = false
+            onAddToHomeScreen()
+          },
+        )
+      }
       DropdownMenuItem(
         text = { Text(stringResource(R.string.shelf_delete)) },
         onClick = {
@@ -163,31 +178,6 @@ private fun ShelfItem(webApp: WebAppEntity, onClick: () -> Unit, onDeleteRequest
         },
       )
     }
-  }
-}
-
-/** Placeholder icon until favicon fetching (FR-2) lands in M2. */
-@Composable
-private fun LetterIcon(title: String) {
-  val palette =
-    listOf(
-      Color(0xFF5C6BC0),
-      Color(0xFF26A69A),
-      Color(0xFFEF6C00),
-      Color(0xFFAB47BC),
-      Color(0xFF42A5F5),
-      Color(0xFF8D6E63),
-    )
-  val color = palette[title.hashCode().absoluteValue % palette.size]
-  Box(
-    contentAlignment = Alignment.Center,
-    modifier = Modifier.size(56.dp).clip(CircleShape).background(color),
-  ) {
-    Text(
-      text = title.firstOrNull()?.uppercase() ?: "?",
-      color = Color.White,
-      style = MaterialTheme.typography.titleLarge,
-    )
   }
 }
 
@@ -202,10 +192,12 @@ private fun ShelfPreview() {
             WebAppEntity(1, "GitHub", "https://github.com/", 1, 0),
             WebAppEntity(2, "Mail", "https://mail.example.com/", 2, 0),
             WebAppEntity(3, "A very long web app title", "https://x.de/", 3, 0),
-          )
+          ),
+          canPinShortcut = true,
         ),
       onOpenWebApp = {},
       onAddWebApp = {},
+      onAddToHomeScreen = {},
       onDelete = {},
     )
   }

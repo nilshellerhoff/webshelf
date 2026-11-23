@@ -1,5 +1,6 @@
 package de.hellerhoff.webshelf.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -36,6 +37,12 @@ data class WebAppEntity(
   val startUrl: String,
   val containerId: Long,
   val createdAt: Long,
+  /** Absolute path of the stored icon PNG, or null to show a letter icon (FR-2, FR-51). */
+  val iconPath: String? = null,
+  /** Whether the icon is a maskable (full-bleed, safe-zone) icon from the web app manifest. */
+  @ColumnInfo(defaultValue = "0") val iconMaskable: Boolean = false,
+  /** Opaque ARGB theme color from the site, used for system bars (FR-26). */
+  val themeColor: Int? = null,
 )
 
 data class WebAppWithContainer(

@@ -18,6 +18,10 @@
     <string name="add_error_invalid">Please enter a valid web address.</string>
     <string name="add_error_http">Only HTTPS websites are supported.</string>
     <string name="back">Back</string>
+    <string name="add_to_home_screen">Add to home screen</string>
+
+    <!-- Shortcuts -->
+    <string name="shortcut_disabled">This web app was removed from Webshelf.</string>
 
     <!-- WebView unsupported -->
     <string name="unsupported_title">WebView update required</string>

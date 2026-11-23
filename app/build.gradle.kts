@@ -56,6 +56,10 @@ dependencies {
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.webkit)
 
+  // Website metadata (FR-2)
+  implementation(libs.jsoup)
+  implementation(libs.kotlinx.serialization.json)
+
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)

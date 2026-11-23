@@ -5,6 +5,9 @@ import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +24,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.Profile
@@ -29,9 +33,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import de.hellerhoff.webshelf.R
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.WebAppWithContainer
+import de.hellerhoff.webshelf.icons.IconStore
 import de.hellerhoff.webshelf.ui.WebViewUnsupportedScreen
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 import de.hellerhoff.webshelf.web.ContainerProfiles
+import de.hellerhoff.webshelf.web.metadata.CssColor
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -45,6 +51,7 @@ class WebAppActivity : ComponentActivity() {
 
   @Inject lateinit var repository: WebAppRepository
   @Inject lateinit var containerProfiles: ContainerProfiles
+  @Inject lateinit var iconStore: IconStore
 
   private var webView: WebView? = null
   private var profile: Profile? = null
@@ -78,13 +85,14 @@ class WebAppActivity : ComponentActivity() {
         finishAndRemoveTask()
         return@launch
       }
-      showWebApp(app, webViewState)
+      val icon = app.webApp.iconPath?.let { iconStore.load(it) }
+      showWebApp(app, icon, webViewState)
     }
   }
 
   @SuppressLint("SetJavaScriptEnabled", "RequiresFeature") // MULTI_PROFILE checked in onCreate.
-  private fun showWebApp(app: WebAppWithContainer, savedState: Bundle?) {
-    setTaskTitle(app.webApp.title)
+  private fun showWebApp(app: WebAppWithContainer, icon: Bitmap?, savedState: Bundle?) {
+    setTaskDescription(app.webApp.title, icon)
 
     val profile = containerProfiles.getOrCreate(app.container.profileName)
     this.profile = profile
@@ -104,7 +112,15 @@ class WebAppActivity : ComponentActivity() {
     wv.webViewClient = WebAppClient()
     webView = wv
 
+    // FR-26: system bar areas use the site's theme color, with matching icon contrast.
+    val barColor = app.webApp.themeColor ?: Color.WHITE
     val root = FrameLayout(this)
+    root.setBackgroundColor(barColor)
+    WindowInsetsControllerCompat(window, root).apply {
+      val light = CssColor.isLight(barColor)
+      isAppearanceLightStatusBars = light
+      isAppearanceLightNavigationBars = light
+    }
     root.addView(wv, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
       val bars =
@@ -123,12 +139,16 @@ class WebAppActivity : ComponentActivity() {
     }
   }
 
-  private fun setTaskTitle(title: String) {
+  /** Own title and icon in Recents (FR-21). */
+  private fun setTaskDescription(title: String, icon: Bitmap?) {
     val description =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ActivityManager.TaskDescription.Builder().setLabel(title).build()
+        ActivityManager.TaskDescription.Builder()
+          .setLabel(title)
+          .apply { icon?.let { setIcon(Icon.createWithBitmap(it)) } }
+          .build()
       } else {
-        @Suppress("DEPRECATION") ActivityManager.TaskDescription(title)
+        @Suppress("DEPRECATION") ActivityManager.TaskDescription(title, icon)
       }
     setTaskDescription(description)
     this.title = title

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.WebAppEntity
+import de.hellerhoff.webshelf.shortcuts.WebAppShortcuts
 import de.hellerhoff.webshelf.web.ContainerProfiles
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 sealed interface ShelfUiState {
   data object Loading : ShelfUiState
 
-  data class Loaded(val webApps: List<WebAppEntity>) : ShelfUiState
+  data class Loaded(val webApps: List<WebAppEntity>, val canPinShortcut: Boolean) : ShelfUiState
 }
 
 @HiltViewModel
@@ -25,12 +26,13 @@ class ShelfViewModel
 constructor(
   private val repository: WebAppRepository,
   private val containerProfiles: ContainerProfiles,
+  private val shortcuts: WebAppShortcuts,
 ) : ViewModel() {
 
   val uiState: StateFlow<ShelfUiState> =
     repository
       .observeWebApps()
-      .map { ShelfUiState.Loaded(it) }
+      .map { ShelfUiState.Loaded(it, canPinShortcut = shortcuts.isPinSupported()) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShelfUiState.Loading)
 
   init {
@@ -43,6 +45,11 @@ constructor(
       repository.deleteWebApp(webAppId)
       cleanUpProfiles()
     }
+  }
+
+  /** FR-11 / FR-30: pin a home-screen shortcut for an existing web app. */
+  fun addToHomeScreen(webAppId: Long) {
+    viewModelScope.launch { repository.get(webAppId)?.let { shortcuts.requestPin(it) } }
   }
 
   private fun cleanUpProfiles() {

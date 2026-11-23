@@ -1,16 +1,22 @@
 package de.hellerhoff.webshelf.ui.add
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,9 +27,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,16 +41,23 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hellerhoff.webshelf.R
+import de.hellerhoff.webshelf.ui.WebAppIcon
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 
 @Composable
-fun AddWebAppScreen(onDone: () -> Unit, viewModel: AddWebAppViewModel = hiltViewModel()) {
+fun AddWebAppScreen(
+  initialUrl: String,
+  onDone: () -> Unit,
+  viewModel: AddWebAppViewModel = hiltViewModel(),
+) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  LaunchedEffect(initialUrl) { viewModel.prefill(initialUrl) }
   LaunchedEffect(state.saved) { if (state.saved) onDone() }
   AddWebAppContent(
     state = state,
     onUrlChange = viewModel::onUrlChange,
     onTitleChange = viewModel::onTitleChange,
+    onAddToHomeScreenChange = viewModel::onAddToHomeScreenChange,
     onSave = viewModel::save,
     onBack = onDone,
   )
@@ -53,6 +69,7 @@ fun AddWebAppContent(
   state: AddWebAppUiState,
   onUrlChange: (String) -> Unit,
   onTitleChange: (String) -> Unit,
+  onAddToHomeScreenChange: (Boolean) -> Unit,
   onSave: () -> Unit,
   onBack: () -> Unit,
 ) {
@@ -101,17 +118,49 @@ fun AddWebAppContent(
           ),
         modifier = Modifier.fillMaxWidth(),
       )
-      OutlinedTextField(
-        value = state.title,
-        onValueChange = onTitleChange,
-        label = { Text(stringResource(R.string.add_name_label)) },
-        placeholder = { Text(state.titlePlaceholder) },
-        singleLine = true,
-        keyboardOptions =
-          KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onSave() }),
-        modifier = Modifier.fillMaxWidth(),
-      )
+
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(56.dp)) {
+          if (state.fetching) {
+            CircularProgressIndicator(modifier = Modifier.size(32.dp))
+          } else {
+            val bitmap = remember(state.icon) { state.icon?.asImageBitmap() }
+            WebAppIcon(
+              title = state.title.ifBlank { state.titlePlaceholder.ifBlank { "?" } },
+              bitmap = bitmap,
+              maskable = state.iconMaskable,
+            )
+          }
+        }
+        OutlinedTextField(
+          value = state.title,
+          onValueChange = onTitleChange,
+          label = { Text(stringResource(R.string.add_name_label)) },
+          placeholder = { Text(state.titlePlaceholder) },
+          singleLine = true,
+          keyboardOptions =
+            KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+          keyboardActions = KeyboardActions(onDone = { onSave() }),
+          modifier = Modifier.weight(1f),
+        )
+      }
+
+      if (state.canPinShortcut) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier =
+            Modifier.fillMaxWidth()
+              .toggleable(
+                value = state.addToHomeScreen,
+                role = Role.Checkbox,
+                onValueChange = onAddToHomeScreenChange,
+              ),
+        ) {
+          Checkbox(checked = state.addToHomeScreen, onCheckedChange = null)
+          Text(stringResource(R.string.add_to_home_screen), modifier = Modifier.padding(start = 12.dp))
+        }
+      }
+
       Button(
         onClick = onSave,
         enabled = !state.saving && state.url.isNotBlank(),
@@ -128,9 +177,10 @@ fun AddWebAppContent(
 private fun AddWebAppPreview() {
   WebshelfTheme {
     AddWebAppContent(
-      state = AddWebAppUiState(url = "github.com", titlePlaceholder = "github.com"),
+      state = AddWebAppUiState(url = "github.com", titlePlaceholder = "GitHub", canPinShortcut = true),
       onUrlChange = {},
       onTitleChange = {},
+      onAddToHomeScreenChange = {},
       onSave = {},
       onBack = {},
     )

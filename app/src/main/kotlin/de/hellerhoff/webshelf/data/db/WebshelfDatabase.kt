@@ -1,6 +1,7 @@
 package de.hellerhoff.webshelf.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -11,7 +12,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-@Database(entities = [ContainerEntity::class, WebAppEntity::class], version = 1, exportSchema = true)
+@Database(
+  entities = [ContainerEntity::class, WebAppEntity::class],
+  version = 2,
+  exportSchema = true,
+  autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class WebshelfDatabase : RoomDatabase() {
   abstract fun containerDao(): ContainerDao
 
