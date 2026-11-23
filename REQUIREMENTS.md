@@ -1,0 +1,153 @@
+# Webshelf – Requirements (v0.2)
+
+> Status: **Draft, decisions merged.** Remaining minor open points are in section 9 (each has a proposed default).
+
+## 1. Vision
+
+Webshelf turns websites into "real" Android apps. Each web app runs full-screen in an
+isolated container (cookies, storage, cache), can be launched from inside Webshelf or from a
+home-screen icon, and behaves like a standalone app (own task in Recents, own icon, own title).
+
+Audience: **personal use**, no Play Store release planned.
+
+## 2. Glossary
+
+| Term          | Meaning                                                                                     |
+|---------------|---------------------------------------------------------------------------------------------|
+| **Web app**   | A website registered in Webshelf (start URL, title, icon, settings).                        |
+| **Container** | An isolated WebView profile: cookies, localStorage, IndexedDB, cache, service workers, etc. |
+| **Shelf**     | The Webshelf main screen listing all web apps.                                              |
+| **Shortcut**  | A pinned home-screen icon that launches one web app directly.                               |
+| **Popover**   | Overlay sheet showing an external (off-domain) link without leaving the web app.            |
+
+## 3. Functional Requirements
+
+### 3.1 Adding a web app
+- **FR-1** User enters a domain or URL (e.g. `github.com`, `https://app.example.com/inbox`).
+  Missing scheme → `https://`. URL is validated and normalized.
+- **FR-2** Webshelf fetches metadata from the site:
+  - Title: Web App Manifest `name`/`short_name` → `og:site_name` → `<title>`.
+  - Icon: manifest icons → `apple-touch-icon` → `<link rel="icon">` → `/favicon.ico`; prefer largest, square, maskable.
+  - Theme color: manifest `theme_color` / `<meta name="theme-color">`.
+- **FR-3** Title is pre-filled and editable before saving.
+- **FR-4** Default: a **new container** is created. User can instead choose an **existing container**.
+- **FR-5** Checkbox "Add to home screen" in the add flow.
+- **FR-6** **Share target:** sharing a URL/text containing a URL to Webshelf opens the add flow pre-filled.
+
+### 3.2 Shelf (main screen)
+- **FR-10** Grid of web apps (icon + title), sorted alphabetically.
+- **FR-11** Tap → open web app (in its own task). Long press → menu: Edit, Add to home screen, Delete.
+- **FR-12** Entry points to: Add web app (FAB), Containers, Settings.
+
+### 3.3 Running a web app
+- **FR-20** Full-screen WebView bound to the web app's container profile.
+- **FR-21** Each web app runs in its **own task** (own Recents entry with title + icon via `TaskDescription`). Several web apps can be open in parallel. Re-launching an open web app brings its existing task to front.
+- **FR-22** Back gesture → WebView history back; at history start → task moves to background.
+- **FR-23** Supported web features:
+  - JavaScript, DOM storage, cookies incl. third-party cookies (needed for many login flows).
+  - File upload (`<input type="file">`) via system picker / photo picker.
+  - Downloads → public Downloads folder (DownloadManager), using the container's cookies.
+  - Camera, microphone, geolocation: site permission prompt → Android runtime permission; per-app decision remembered.
+  - Fullscreen video (`onShowCustomView`).
+- **FR-24** **External links** (off-domain, not part of an auth redirect), configurable per web app:
+  - **Popover (default):** overlay sheet with a WebView in the **same container** as the web app; actions *Close*, *Open in browser*, *Copy link*; content inside the popover may navigate freely.
+  - **Open in browser:** hand off to the default browser.
+  - **Stay in app:** navigate within the main WebView.
+  - "In-scope" = same registrable domain (eTLD+1) as the start URL. Auth/SSO redirects (e.g. `accounts.google.com`, `login.microsoftonline.com`) stay in the main WebView – maintained allowlist + per-app additional allowed domains.
+  - Non-http(s) schemes (`mailto:`, `tel:`, `intent:`, app links) → handed to Android.
+- **FR-25** Minimal chrome: no toolbar by default; an overflow/handle gives Reload, Copy URL, Open in browser, Go to start URL, Web app settings.
+- **FR-26** Edge-to-edge; system bars tinted with theme color.
+
+### 3.4 Home-screen shortcuts
+- **FR-30** Pin via `ShortcutManagerCompat.requestPinShortcut` (adaptive icon generated from the fetched/custom icon).
+- **FR-31** Shortcut launches the web app directly in its own task.
+- **FR-32** Editing title/icon updates the shortcut; deleting the web app disables it ("Web app was removed").
+
+### 3.5 Containers
+- **FR-40** Container = WebView profile (androidx.webkit `ProfileStore`); fully isolated cookies, storage, cache, service workers.
+- **FR-41** New web app → new container named after the web app.
+- **FR-42** A web app can be reassigned to any existing container (e.g. two sites sharing a login). Data is **not** migrated; user is warned.
+- **FR-43** Container screen: list, rename, show assigned web apps, **clear data**, delete (only if unused or with confirmation that the web apps get moved to new containers).
+- **FR-44** When the last web app of a container is deleted (or moved away), the **container and its data are deleted automatically**.
+
+### 3.6 Per-web-app settings
+- **FR-50** Title.
+- **FR-51** Icon: auto-fetched (re-fetch button), **custom from gallery**, or **generated letter icon**.
+- **FR-52** Start URL.
+- **FR-53** User agent: Default (WebView) / Mobile Chrome / Desktop Chrome / Custom string.
+- **FR-54** Container assignment.
+- **FR-55** External-link behavior: Popover (default) / Open in browser / Stay in app; extra in-scope domains.
+- **FR-56** **Force dark mode** (algorithmic darkening) on/off.
+- **FR-57** **Tracker/ad blocking** on/off (default: on ❓ see 9).
+- *Later:* desktop viewport, text zoom, pull-to-refresh, orientation lock, keep screen on.
+
+### 3.7 Tracker / ad blocking
+- **FR-60** Host-based blocking in `shouldInterceptRequest` (returns empty response for blocked hosts incl. subdomains).
+- **FR-61** Bundled hosts-style list (e.g. StevenBlack unified) shipped with the app.
+- **FR-62** Background refresh **weekly** via WorkManager (unmetered network); last update time + manual "Update now" in settings.
+- **FR-63** Lookup must be fast (in-memory hash set / suffix lookup, < 1 ms per request).
+
+### 3.8 Backup / export
+- **FR-70** Export web apps + containers + settings (incl. icons) as a single file (JSON in a zip) via Storage Access Framework.
+- **FR-71** Import restores definitions; containers are recreated **empty** (no cookies/logins exported).
+- **FR-72** Import strategy on conflict: skip / replace ❓ see 9.
+
+### 3.9 Global settings
+- Default user agent, default external-link behavior, default tracker blocking, app theme (system/light/dark), blocklist update, export/import, about.
+
+## 4. Non-Functional Requirements
+
+- **NFR-1 Platform:** Kotlin, Jetpack Compose, Material 3. **minSdk 29**, target/compileSdk latest.
+  (minSdk 33 gives no relevant benefit: algorithmic darkening depends on targetSdk ≥ 33 + WebView version.)
+- **NFR-2 Isolation:** androidx.webkit **Multi-Profile API** (`WebViewFeature.MULTI_PROFILE`, `ProfileStore`, `WebViewCompat.setProfile`). No fallback: if unsupported, show a blocking "Update Android System WebView" screen.
+- **NFR-3 Performance:** web app interactive ≈ 1 s after tap on a mid-range device.
+- **NFR-4 Privacy:** no analytics/telemetry. Network traffic only to the web apps themselves, their icons, and the blocklist source.
+- **NFR-5 Persistence:** Room for web apps/containers; icons as files in internal storage; DataStore for global settings.
+- **NFR-6 Security:** no `addJavascriptInterface`; only http(s) loaded in WebViews; HTTP sites allowed only with an explicit per-app warning; activities exported only where required (launcher, shortcut, share).
+- **NFR-7 Architecture:** single module, MVVM/UDF, Hilt, Coroutines/Flow, Navigation 3 for the Shelf UI.
+
+## 5. Data Model
+
+```
+Container(id, name, profileName, createdAt)
+WebApp(
+  id, title, startUrl, iconPath, iconSource /* FETCHED | CUSTOM | LETTER */, themeColor?,
+  containerId, userAgentMode, customUserAgent?,
+  externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains,
+  forceDark, blockTrackers, allowHttp, createdAt
+)
+SitePermission(webAppId, origin, permission, granted)
+```
+
+## 6. Out of Scope (v1)
+- Web push notifications (WebView doesn't support the Push API).
+- Sync between devices, cookie/login export.
+- General-browser features (tabs, URL bar, bookmarks), extensions/userscripts.
+- Shelf grouping / drag-and-drop ordering, pull-to-refresh.
+
+## 7. Known Technical Constraints / Risks
+- Google sign-in may block embedded WebViews ("browser not secure"); custom UA may help, not guaranteed.
+- Multi-profile requires a recent Android System WebView.
+- Separate tasks per web app → one activity instance per web app (`documentLaunchMode` / `FLAG_ACTIVITY_NEW_DOCUMENT` + `MULTIPLE_TASK` keyed by web app id); WebViews in the same process share one renderer configuration.
+- Pinned shortcuts require launcher support; the system shows a confirmation dialog.
+
+## 8. Milestones
+1. **M1 – Core:** add web app (URL + title), shelf, WebView activity in own task, one profile per web app, MULTI_PROFILE check.
+2. **M2 – App feel:** metadata/icon fetching, home-screen shortcuts, theme color, share target.
+3. **M3 – Containers & settings:** container screen, reassignment, auto-delete, user agent, force dark, custom/letter icon.
+4. **M4 – Web features:** external-link popover & modes, downloads, uploads, permissions, fullscreen video.
+5. **M5 – Blocking & backup:** tracker blocklist + WorkManager updates, export/import.
+
+## 9. Remaining Open Points (proposed defaults)
+1. Tracker blocking on by default for new web apps? → **Yes.**
+2. Import conflict handling? → **Skip existing (matched by start URL), add new.**
+3. Should a running web app be lockable (biometric) – e.g. for banking? → **Not in v1.**
+4. App name/icon of Webshelf itself, package name? → **`de.hellerhoff.webshelf`** ❓
+
+## 10. Decision Log
+
+| Date       | Change | Reason |
+|------------|--------|--------|
+| 2026-11-23 | v0.1 initial draft | Initial requirements from user brief |
+| 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
+| 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
