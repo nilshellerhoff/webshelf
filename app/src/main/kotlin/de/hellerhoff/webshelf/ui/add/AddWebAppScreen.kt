@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hellerhoff.webshelf.R
+import de.hellerhoff.webshelf.data.db.ContainerEntity
+import de.hellerhoff.webshelf.ui.components.ContainerPicker
 import de.hellerhoff.webshelf.ui.WebAppIcon
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 
@@ -51,13 +53,16 @@ fun AddWebAppScreen(
   viewModel: AddWebAppViewModel = hiltViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val containers by viewModel.containers.collectAsStateWithLifecycle()
   LaunchedEffect(initialUrl) { viewModel.prefill(initialUrl) }
   LaunchedEffect(state.saved) { if (state.saved) onDone() }
   AddWebAppContent(
     state = state,
+    containers = containers,
     onUrlChange = viewModel::onUrlChange,
     onTitleChange = viewModel::onTitleChange,
     onAddToHomeScreenChange = viewModel::onAddToHomeScreenChange,
+    onContainerChange = viewModel::onContainerChange,
     onSave = viewModel::save,
     onBack = onDone,
   )
@@ -67,9 +72,11 @@ fun AddWebAppScreen(
 @Composable
 fun AddWebAppContent(
   state: AddWebAppUiState,
+  containers: List<ContainerEntity>,
   onUrlChange: (String) -> Unit,
   onTitleChange: (String) -> Unit,
   onAddToHomeScreenChange: (Boolean) -> Unit,
+  onContainerChange: (Long?) -> Unit,
   onSave: () -> Unit,
   onBack: () -> Unit,
 ) {
@@ -145,6 +152,15 @@ fun AddWebAppContent(
         )
       }
 
+      if (containers.isNotEmpty()) {
+        ContainerPicker(
+          containers = containers,
+          selected = state.containerId,
+          onSelect = onContainerChange,
+          supportingText = stringResource(R.string.container_shared_hint).takeIf { state.containerId != null },
+        )
+      }
+
       if (state.canPinShortcut) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
@@ -178,9 +194,11 @@ private fun AddWebAppPreview() {
   WebshelfTheme {
     AddWebAppContent(
       state = AddWebAppUiState(url = "github.com", titlePlaceholder = "GitHub", canPinShortcut = true),
+      containers = emptyList(),
       onUrlChange = {},
       onTitleChange = {},
       onAddToHomeScreenChange = {},
+      onContainerChange = {},
       onSave = {},
       onBack = {},
     )

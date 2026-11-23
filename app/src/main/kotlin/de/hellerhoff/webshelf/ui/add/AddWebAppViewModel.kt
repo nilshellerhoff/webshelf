@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.hellerhoff.webshelf.data.WebAppRepository
+import de.hellerhoff.webshelf.data.db.ContainerEntity
 import de.hellerhoff.webshelf.shortcuts.WebAppShortcuts
 import de.hellerhoff.webshelf.web.UrlNormalizer
 import de.hellerhoff.webshelf.web.metadata.MetadataFetcher
@@ -13,8 +14,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,6 +37,8 @@ data class AddWebAppUiState(
   val fetching: Boolean = false,
   val canPinShortcut: Boolean = false,
   val addToHomeScreen: Boolean = false,
+  /** null = new container (default, FR-4). */
+  val containerId: Long? = null,
   val urlError: UrlError? = null,
   val saving: Boolean = false,
   val saved: Boolean = false,
@@ -50,6 +55,9 @@ constructor(
 
   private val _uiState = MutableStateFlow(AddWebAppUiState(canPinShortcut = shortcuts.isPinSupported()))
   val uiState: StateFlow<AddWebAppUiState> = _uiState.asStateFlow()
+
+  val containers: StateFlow<List<ContainerEntity>> =
+    repository.observeContainers().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
   private var fetchJob: Job? = null
   /** Metadata for the normalized URL it was fetched for. */
@@ -98,6 +106,8 @@ constructor(
 
   fun onAddToHomeScreenChange(checked: Boolean) = _uiState.update { it.copy(addToHomeScreen = checked) }
 
+  fun onContainerChange(containerId: Long?) = _uiState.update { it.copy(containerId = containerId) }
+
   fun save() {
     val state = _uiState.value
     if (state.saving) return
@@ -112,7 +122,13 @@ constructor(
               ?: SiteMetadata.EMPTY
           val title =
             state.title.trim().ifEmpty { meta.title ?: UrlNormalizer.defaultTitle(result.host) }
-          val app = repository.addWebApp(title = title, startUrl = result.url, metadata = meta)
+          val app =
+            repository.addWebApp(
+              title = title,
+              startUrl = result.url,
+              metadata = meta,
+              containerId = state.containerId,
+            )
           if (state.addToHomeScreen) shortcuts.requestPin(app)
           _uiState.update { it.copy(saving = false, saved = true) }
         }

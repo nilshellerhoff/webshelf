@@ -6,7 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.WebAppEntity
 import de.hellerhoff.webshelf.shortcuts.WebAppShortcuts
-import de.hellerhoff.webshelf.web.ContainerProfiles
+import de.hellerhoff.webshelf.web.ContainerMaintenance
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +25,7 @@ class ShelfViewModel
 @Inject
 constructor(
   private val repository: WebAppRepository,
-  private val containerProfiles: ContainerProfiles,
+  private val maintenance: ContainerMaintenance,
   private val shortcuts: WebAppShortcuts,
 ) : ViewModel() {
 
@@ -37,25 +37,18 @@ constructor(
 
   init {
     // Retry removal of profiles whose container is gone but which were still in use earlier.
-    cleanUpProfiles()
+    viewModelScope.launch { maintenance.cleanUp() }
   }
 
   fun delete(webAppId: Long) {
     viewModelScope.launch {
       repository.deleteWebApp(webAppId)
-      cleanUpProfiles()
+      maintenance.cleanUp(closeWebAppIds = listOf(webAppId))
     }
   }
 
   /** FR-11 / FR-30: pin a home-screen shortcut for an existing web app. */
   fun addToHomeScreen(webAppId: Long) {
     viewModelScope.launch { repository.get(webAppId)?.let { shortcuts.requestPin(it) } }
-  }
-
-  private fun cleanUpProfiles() {
-    // viewModelScope runs on the main thread, as required by ProfileStore.
-    viewModelScope.launch {
-      containerProfiles.deleteUnreferenced(repository.referencedProfileNames())
-    }
   }
 }

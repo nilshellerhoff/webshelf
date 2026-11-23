@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Icon
@@ -13,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -28,15 +30,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.Profile
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import dagger.hilt.android.AndroidEntryPoint
 import de.hellerhoff.webshelf.R
 import de.hellerhoff.webshelf.data.WebAppRepository
+import de.hellerhoff.webshelf.data.db.UserAgentMode
 import de.hellerhoff.webshelf.data.db.WebAppWithContainer
 import de.hellerhoff.webshelf.icons.IconStore
 import de.hellerhoff.webshelf.ui.WebViewUnsupportedScreen
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
+import de.hellerhoff.webshelf.web.ContainerMaintenance
 import de.hellerhoff.webshelf.web.ContainerProfiles
+import de.hellerhoff.webshelf.web.UserAgents
 import de.hellerhoff.webshelf.web.metadata.CssColor
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -52,6 +59,7 @@ class WebAppActivity : ComponentActivity() {
   @Inject lateinit var repository: WebAppRepository
   @Inject lateinit var containerProfiles: ContainerProfiles
   @Inject lateinit var iconStore: IconStore
+  @Inject lateinit var maintenance: ContainerMaintenance
 
   private var webView: WebView? = null
   private var profile: Profile? = null
@@ -85,6 +93,9 @@ class WebAppActivity : ComponentActivity() {
         finishAndRemoveTask()
         return@launch
       }
+      // Profiles of deleted/cleared containers can only be removed while no WebView in this
+      // process uses them, i.e. typically right after a cold start (FR-43, FR-44).
+      maintenance.cleanUp()
       val icon = app.webApp.iconPath?.let { iconStore.load(it) }
       showWebApp(app, icon, webViewState)
     }
@@ -93,6 +104,14 @@ class WebAppActivity : ComponentActivity() {
   @SuppressLint("SetJavaScriptEnabled", "RequiresFeature") // MULTI_PROFILE checked in onCreate.
   private fun showWebApp(app: WebAppWithContainer, icon: Bitmap?, savedState: Bundle?) {
     setTaskDescription(app.webApp.title, icon)
+
+    // FR-56: a dark theme makes the WebView render dark (prefers-color-scheme + darkening).
+    // Must be applied before the WebView is created, as it reads the context theme.
+    val forceDark = app.webApp.forceDark
+    if (forceDark) setTheme(R.style.Theme_Webshelf_WebApp_Dark)
+    val darkUi =
+      forceDark ||
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     val profile = containerProfiles.getOrCreate(app.container.profileName)
     this.profile = profile
@@ -105,6 +124,21 @@ class WebAppActivity : ComponentActivity() {
       domStorageEnabled = true
       mediaPlaybackRequiresUserGesture = true
       setSupportMultipleWindows(false)
+
+      // FR-53: user agent; desktop mode also needs a desktop-sized viewport.
+      val mode = app.webApp.userAgentMode
+      UserAgents.resolve(mode, app.webApp.customUserAgent, WebSettings.getDefaultUserAgent(this@WebAppActivity))
+        ?.let { userAgentString = it }
+      if (mode == UserAgentMode.DESKTOP) {
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        setSupportZoom(true)
+        builtInZoomControls = true
+        displayZoomControls = false
+      }
+    }
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+      WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, forceDark)
     }
     // FR-23: third-party cookies are required by many login flows.
     profile.cookieManager.setAcceptCookie(true)
@@ -113,7 +147,7 @@ class WebAppActivity : ComponentActivity() {
     webView = wv
 
     // FR-26: system bar areas use the site's theme color, with matching icon contrast.
-    val barColor = app.webApp.themeColor ?: Color.WHITE
+    val barColor = app.webApp.themeColor.takeUnless { forceDark } ?: if (darkUi) Color.BLACK else Color.WHITE
     val root = FrameLayout(this)
     root.setBackgroundColor(barColor)
     WindowInsetsControllerCompat(window, root).apply {

@@ -2,4 +2,14 @@
 <resources>
 
     <style name="Theme.Webshelf" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Web apps follow the system light/dark setting so sites see the matching
+         prefers-color-scheme (FR-23). -->
+    <style name="Theme.Webshelf.WebApp" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <!-- FR-56 "Force dark mode": always dark, so WebView applies algorithmic darkening. -->
+    <style name="Theme.Webshelf.WebApp.Dark" parent="android:Theme.Material.NoActionBar" />
 </resources>

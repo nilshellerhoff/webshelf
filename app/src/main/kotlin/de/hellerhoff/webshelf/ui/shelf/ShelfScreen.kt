@@ -14,12 +14,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -50,6 +52,8 @@ import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 fun ShelfScreen(
   onOpenWebApp: (Long) -> Unit,
   onAddWebApp: () -> Unit,
+  onEditWebApp: (Long) -> Unit,
+  onOpenContainers: () -> Unit,
   viewModel: ShelfViewModel = hiltViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,6 +61,8 @@ fun ShelfScreen(
     state = state,
     onOpenWebApp = onOpenWebApp,
     onAddWebApp = onAddWebApp,
+    onEditWebApp = onEditWebApp,
+    onOpenContainers = onOpenContainers,
     onAddToHomeScreen = viewModel::addToHomeScreen,
     onDelete = viewModel::delete,
   )
@@ -68,13 +74,36 @@ fun ShelfContent(
   state: ShelfUiState,
   onOpenWebApp: (Long) -> Unit,
   onAddWebApp: () -> Unit,
+  onEditWebApp: (Long) -> Unit,
+  onOpenContainers: () -> Unit,
   onAddToHomeScreen: (Long) -> Unit,
   onDelete: (Long) -> Unit,
 ) {
   var pendingDelete by remember { mutableStateOf<WebAppEntity?>(null) }
+  var overflowOpen by remember { mutableStateOf(false) }
 
   Scaffold(
-    topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(R.string.app_name)) },
+        actions = {
+          Box {
+            IconButton(onClick = { overflowOpen = true }) {
+              Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+            }
+            DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.containers_title)) },
+                onClick = {
+                  overflowOpen = false
+                  onOpenContainers()
+                },
+              )
+            }
+          }
+        },
+      )
+    },
     floatingActionButton = {
       FloatingActionButton(onClick = onAddWebApp) {
         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.shelf_add))
@@ -101,6 +130,7 @@ fun ShelfContent(
                 webApp = app,
                 canPinShortcut = state.canPinShortcut,
                 onClick = { onOpenWebApp(app.id) },
+                onEdit = { onEditWebApp(app.id) },
                 onAddToHomeScreen = { onAddToHomeScreen(app.id) },
                 onDeleteRequest = { pendingDelete = app },
               )
@@ -138,6 +168,7 @@ private fun ShelfItem(
   webApp: WebAppEntity,
   canPinShortcut: Boolean,
   onClick: () -> Unit,
+  onEdit: () -> Unit,
   onAddToHomeScreen: () -> Unit,
   onDeleteRequest: () -> Unit,
 ) {
@@ -161,6 +192,13 @@ private fun ShelfItem(
       )
     }
     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+      DropdownMenuItem(
+        text = { Text(stringResource(R.string.shelf_edit)) },
+        onClick = {
+          menuOpen = false
+          onEdit()
+        },
+      )
       if (canPinShortcut) {
         DropdownMenuItem(
           text = { Text(stringResource(R.string.add_to_home_screen)) },
@@ -197,6 +235,8 @@ private fun ShelfPreview() {
         ),
       onOpenWebApp = {},
       onAddWebApp = {},
+      onEditWebApp = {},
+      onOpenContainers = {},
       onAddToHomeScreen = {},
       onDelete = {},
     )

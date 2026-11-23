@@ -7,6 +7,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import de.hellerhoff.webshelf.ui.add.AddWebAppScreen
+import de.hellerhoff.webshelf.ui.containers.ContainersScreen
+import de.hellerhoff.webshelf.ui.edit.EditWebAppScreen
 import de.hellerhoff.webshelf.ui.shelf.ShelfScreen
 
 /**
@@ -29,9 +31,16 @@ fun MainNavigation(sharedUrl: String?, onOpenWebApp: (Long) -> Unit, onFinish: (
     entryProvider =
       entryProvider {
         entry<Shelf> {
-          ShelfScreen(onOpenWebApp = onOpenWebApp, onAddWebApp = { backStack.add(AddWebApp()) })
+          ShelfScreen(
+            onOpenWebApp = onOpenWebApp,
+            onAddWebApp = { backStack.add(AddWebApp()) },
+            onEditWebApp = { id -> backStack.add(EditWebApp(id)) },
+            onOpenContainers = { backStack.add(Containers) },
+          )
         }
         entry<AddWebApp> { key -> AddWebAppScreen(initialUrl = key.initialUrl, onDone = { pop() }) }
+        entry<EditWebApp> { key -> EditWebAppScreen(webAppId = key.webAppId, onDone = { pop() }) }
+        entry<Containers> { ContainersScreen(onBack = { pop() }) }
       },
   )
 }

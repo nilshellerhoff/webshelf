@@ -68,19 +68,20 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-40** Container = WebView profile (androidx.webkit `ProfileStore`); fully isolated cookies, storage, cache, service workers.
 - **FR-41** New web app → new container named after the web app.
 - **FR-42** A web app can be reassigned to any existing container (e.g. two sites sharing a login). Data is **not** migrated; user is warned.
-- **FR-43** Container screen: list, rename, show assigned web apps, **clear data**, delete (only if unused or with confirmation that the web apps get moved to new containers).
+- **FR-43** Container screen (shelf overflow menu → Containers): list, rename, show assigned web apps, **clear data**, delete (with confirmation; its web apps each move to a new empty container). "Clear data" switches the container to a fresh WebView profile (the old one is deleted), which also clears cache, IndexedDB and service workers. Open web apps affected by clear/delete/reassignment are closed so they restart with the new profile. WebView keeps a profile "in use" for the lifetime of the process, so the old profile's files are physically deleted on the next cold start of Webshelf (cleanup runs when the shelf or any web app starts); its data is never used again in the meantime.
 - **FR-44** When the last web app of a container is deleted (or moved away), the **container and its data are deleted automatically**.
 
 ### 3.6 Per-web-app settings
 - **FR-50** Title.
 - **FR-51** Icon: auto-fetched (re-fetch button), **custom from gallery**, or **generated letter icon**.
 - **FR-52** Start URL.
-- **FR-53** User agent: Default (WebView) / Mobile Chrome / Desktop Chrome / Custom string.
+- **FR-53** User agent: Default (WebView) / Mobile Chrome (WebView UA without the `wv` and `Version/x` markers) / Desktop (Linux Chrome UA with the WebView's Chrome version, plus wide viewport and zoom) / Custom string.
 - **FR-54** Container assignment.
 - **FR-55** External-link behavior: Popover (default) / Open in browser / Stay in app; extra in-scope domains.
-- **FR-56** **Force dark mode** (algorithmic darkening) on/off.
+- **FR-56** **Force dark mode** on/off: the web app always renders dark (dark activity theme → `prefers-color-scheme: dark` + algorithmic darkening for sites without a dark theme). When off, web apps follow the system light/dark setting (sites with their own dark theme turn dark in system dark mode; no algorithmic darkening).
 - **FR-57** **Tracker/ad blocking** on/off (default: on ❓ see 9).
-- *Later:* desktop viewport, text zoom, pull-to-refresh, orientation lock, keep screen on.
+- **FR-59** Settings that only take effect when the WebView is created (start URL, user agent, force dark, container, theme color) close a running instance of the web app on save. Editing title/icon updates a pinned shortcut (FR-32).
+- *Later:* text zoom, pull-to-refresh, orientation lock, keep screen on.
 
 ### 3.7 Tracker / ad blocking
 - **FR-60** Host-based blocking in `shouldInterceptRequest` (returns empty response for blocked hosts incl. subdomains).
@@ -112,8 +113,8 @@ Audience: **personal use**, no Play Store release planned.
 ```
 Container(id, name, profileName, createdAt)
 WebApp(
-  id, title, startUrl, iconPath, iconSource /* FETCHED | CUSTOM | LETTER */, themeColor?,
-  containerId, userAgentMode, customUserAgent?,
+  id, title, startUrl, iconPath? /* null = letter icon */, iconMaskable, themeColor?,
+  containerId, userAgentMode /* SYSTEM | MOBILE | DESKTOP | CUSTOM */, customUserAgent?,
   externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains,
   forceDark, blockTrackers, allowHttp, createdAt
 )
@@ -153,5 +154,6 @@ SitePermission(webAppId, origin, permission, granted)
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-23 | M3: edit screen (FR-50–FR-56, FR-59 added), container picker in add + edit (FR-4, FR-42), container screen (FR-43: clear data = switch to fresh profile, delete moves apps to new containers), web apps now follow system light/dark and FR-56 means "always dark"; data model: `iconSource` replaced by nullable `iconPath` + `iconMaskable`; Room schema v3 | Implementation of M3 |
 | 2026-11-23 | M2: FR-2 title order changed to prefer manifest `short_name`; SVG and http icons excluded; FR-30 adaptive icon rendering defined; shortcut "Add to home screen" also in shelf menu; task icon in Recents uses the web app icon; system bar areas use the theme color, white if none (FR-26). Room schema v2 (auto-migration). Editing title/icon and updating pinned shortcuts (FR-32 update part) is in M3 together with the edit screen | Implementation of M2 |
 | 2026-11-23 | M1 implementation notes: one task per web app via `documentLaunchMode="intoExisting"` keyed by a `webshelf://app/<id>` data URI (FR-21); orphaned WebView profiles are deleted on Shelf start / after deletion, retried later if a profile is still in use by an open web app (FR-44); in M1 all http(s) navigation stays in-app until FR-24 lands (M4), non-web schemes are handed to Android; HTTP start URLs are rejected until the per-app opt-in (NFR-6) exists; shelf shows letter icons until favicon fetching (M2) | Implementation of M1 |

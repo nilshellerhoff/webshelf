@@ -1,13 +1,16 @@
 <resources>
     <string name="app_name">Webshelf</string>
+    <string name="more_options">More options</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
 
     <!-- Shelf -->
     <string name="shelf_empty">No web apps yet.\nTap + to add your first one.</string>
     <string name="shelf_add">Add web app</string>
+    <string name="shelf_edit">Edit</string>
     <string name="shelf_delete">Delete</string>
     <string name="shelf_delete_title">Delete \"%1$s\"?</string>
-    <string name="shelf_delete_message">Its container and all its data (logins, cookies, storage) will be deleted as well.</string>
-    <string name="cancel">Cancel</string>
+    <string name="shelf_delete_message">If no other web app uses its container, the container and all its data (logins, cookies, storage) will be deleted as well.</string>
 
     <!-- Add web app -->
     <string name="add_title">Add web app</string>
@@ -17,8 +20,46 @@
     <string name="add_save">Add</string>
     <string name="add_error_invalid">Please enter a valid web address.</string>
     <string name="add_error_http">Only HTTPS websites are supported.</string>
-    <string name="back">Back</string>
     <string name="add_to_home_screen">Add to home screen</string>
+
+    <!-- Edit web app -->
+    <string name="edit_title">Edit web app</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_start_url">Start URL</string>
+    <string name="edit_icon_refetch">Re-fetch icon</string>
+    <string name="edit_icon_pick">Choose image</string>
+    <string name="edit_icon_letter">Use letter icon</string>
+    <string name="edit_no_icon_found">No icon found on this website.</string>
+    <string name="edit_image_not_readable">This image could not be read.</string>
+    <string name="edit_user_agent">User agent</string>
+    <string name="ua_system">Default (WebView)</string>
+    <string name="ua_mobile">Mobile Chrome</string>
+    <string name="ua_desktop">Desktop</string>
+    <string name="ua_custom">Custom</string>
+    <string name="ua_custom_label">Custom user agent</string>
+    <string name="edit_force_dark">Force dark mode</string>
+    <string name="edit_force_dark_hint">Always show this web app dark, darkening sites without a dark theme.</string>
+
+    <!-- Containers -->
+    <string name="containers_title">Containers</string>
+    <string name="containers_empty">No containers yet.</string>
+    <string name="container_label">Container</string>
+    <string name="container_new">New container</string>
+    <string name="container_move_to_new">Move to a new container</string>
+    <string name="container_shared_hint">Shares logins and cookies with the other web apps in this container.</string>
+    <string name="container_change_warning">Data is not moved: you will need to log in again.</string>
+    <string name="containers_unused">Not used by any web app</string>
+    <plurals name="containers_used_by">
+        <item quantity="one">Used by %1$s</item>
+        <item quantity="other">Used by %1$s</item>
+    </plurals>
+    <string name="containers_rename">Rename</string>
+    <string name="containers_clear">Clear data</string>
+    <string name="containers_clear_title">Clear data of \"%1$s\"?</string>
+    <string name="containers_clear_message">All logins, cookies and site data in this container will be deleted. Open web apps using it will be closed.</string>
+    <string name="containers_delete_title">Delete \"%1$s\"?</string>
+    <string name="containers_delete_message_unused">The container and all its data will be deleted.</string>
+    <string name="containers_delete_message_used">The container and all its data will be deleted. Its web apps are kept, each in a new empty container (you will need to log in again).</string>
 
     <!-- Shortcuts -->
     <string name="shortcut_disabled">This web app was removed from Webshelf.</string>

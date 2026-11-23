@@ -43,9 +43,30 @@ data class WebAppEntity(
   @ColumnInfo(defaultValue = "0") val iconMaskable: Boolean = false,
   /** Opaque ARGB theme color from the site, used for system bars (FR-26). */
   val themeColor: Int? = null,
+  /** FR-53 */
+  @ColumnInfo(defaultValue = "SYSTEM") val userAgentMode: UserAgentMode = UserAgentMode.SYSTEM,
+  val customUserAgent: String? = null,
+  /** FR-56: always render dark, darkening sites without their own dark theme. */
+  @ColumnInfo(defaultValue = "0") val forceDark: Boolean = false,
 )
+
+/** User agent choice per web app (FR-53). */
+enum class UserAgentMode {
+  /** WebView default. */
+  SYSTEM,
+  /** Mobile Chrome (WebView markers removed). */
+  MOBILE,
+  /** Desktop Chrome, with desktop viewport. */
+  DESKTOP,
+  CUSTOM,
+}
 
 data class WebAppWithContainer(
   @Embedded val webApp: WebAppEntity,
   @Relation(parentColumn = "containerId", entityColumn = "id") val container: ContainerEntity,
+)
+
+data class ContainerWithApps(
+  @Embedded val container: ContainerEntity,
+  @Relation(parentColumn = "id", entityColumn = "containerId") val webApps: List<WebAppEntity>,
 )

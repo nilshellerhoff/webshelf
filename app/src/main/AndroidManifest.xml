@@ -30,14 +30,16 @@
         </activity>
 
         <!-- One task per web app (FR-21). Config changes are handled in-place so the WebView
-             (and the page state) survives rotation, resizing, dark-mode switches etc. -->
+             (and the page state) survives rotation, resizing etc. uiMode is NOT handled, so a
+             light/dark switch recreates the WebView with the matching theme. -->
         <activity
             android:name=".webapp.WebAppActivity"
             android:exported="false"
+            android:theme="@style/Theme.Webshelf.WebApp"
             android:documentLaunchMode="intoExisting"
             android:autoRemoveFromRecents="false"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|locale|layoutDirection" />
     </application>
 
 </manifest>
