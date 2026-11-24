@@ -76,6 +76,7 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-51** Icon: auto-fetched (re-fetch button), **custom from gallery**, or **generated letter icon**.
 - **FR-52** Start URL.
 - **FR-53** User agent: Default (WebView) / Mobile Chrome (WebView UA without the `wv` and `Version/x` markers) / Desktop (Linux Chrome UA with the WebView's Chrome version, plus wide viewport and zoom) / Custom string.
+  - Web apps with a non-default user agent run **without service workers**, because WebView sends the default user agent for service-worker requests (see section 7). New registrations are blocked by a document-start script; existing registrations are removed once per container and origin (`WebStorage.deleteOrigin`), and again once per session if a main-frame load fails. Consequence: no offline caching for these web apps.
 - **FR-54** Container assignment.
 - **FR-55** External-link behavior: Popover (default) / Open in browser / Stay in app; extra in-scope domains.
 - **FR-56** **Force dark mode** on/off: the web app always renders dark (dark activity theme → `prefers-color-scheme: dark` + algorithmic darkening for sites without a dark theme). When off, web apps follow the system light/dark setting (sites with their own dark theme turn dark in system dark mode; no algorithmic darkening).
@@ -129,6 +130,7 @@ SitePermission(webAppId, origin, permission, granted)
 
 ## 7. Known Technical Constraints / Risks
 - Google sign-in may block embedded WebViews ("browser not secure"); custom UA may help, not guaranteed.
+- WebView ignores `WebSettings.userAgentString` for service-worker requests. Sites that serve different content per user agent (e.g. Microsoft Teams redirects mobile UAs to `/v2/unsupported-browser`) then fail with `net::ERR_FAILED` once their service worker is installed. Handled by FR-53 (no service workers with a custom UA).
 - Multi-profile requires a recent Android System WebView.
 - Separate tasks per web app → one activity instance per web app (`documentLaunchMode` / `FLAG_ACTIVITY_NEW_DOCUMENT` + `MULTIPLE_TASK` keyed by web app id); WebViews in the same process share one renderer configuration.
 - Pinned shortcuts require launcher support; the system shows a confirmation dialog.
@@ -154,6 +156,7 @@ SitePermission(webAppId, origin, permission, granted)
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-23 | FR-53: web apps with a non-default user agent run without service workers | Bug: Microsoft Teams (Desktop UA) failed with net::ERR_FAILED after login, because its service worker fetched with the mobile WebView UA and got redirected to "unsupported browser". User chose auto-disable over a per-app toggle or re-fetching SW requests |
 | 2026-11-23 | M3: edit screen (FR-50–FR-56, FR-59 added), container picker in add + edit (FR-4, FR-42), container screen (FR-43: clear data = switch to fresh profile, delete moves apps to new containers), web apps now follow system light/dark and FR-56 means "always dark"; data model: `iconSource` replaced by nullable `iconPath` + `iconMaskable`; Room schema v3 | Implementation of M3 |
 | 2026-11-23 | M2: FR-2 title order changed to prefer manifest `short_name`; SVG and http icons excluded; FR-30 adaptive icon rendering defined; shortcut "Add to home screen" also in shelf menu; task icon in Recents uses the web app icon; system bar areas use the theme color, white if none (FR-26). Room schema v2 (auto-migration). Editing title/icon and updating pinned shortcuts (FR-32 update part) is in M3 together with the edit screen | Implementation of M2 |
 | 2026-11-23 | M1 implementation notes: one task per web app via `documentLaunchMode="intoExisting"` keyed by a `webshelf://app/<id>` data URI (FR-21); orphaned WebView profiles are deleted on Shelf start / after deletion, retried later if a profile is still in use by an open web app (FR-44); in M1 all http(s) navigation stays in-app until FR-24 lands (M4), non-web schemes are handed to Android; HTTP start URLs are rejected until the per-app opt-in (NFR-6) exists; shelf shows letter icons until favicon fetching (M2) | Implementation of M1 |

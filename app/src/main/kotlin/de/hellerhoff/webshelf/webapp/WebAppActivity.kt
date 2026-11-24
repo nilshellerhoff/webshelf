@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -63,6 +64,7 @@ class WebAppActivity : ComponentActivity() {
 
   private var webView: WebView? = null
   private var profile: Profile? = null
+  private var serviceWorkerBlocker: ServiceWorkerBlocker? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -119,16 +121,16 @@ class WebAppActivity : ComponentActivity() {
     val wv = WebView(this)
     // Must happen before any other use of this WebView instance.
     WebViewCompat.setProfile(wv, profile.name)
+    // FR-53: user agent; desktop mode also needs a desktop-sized viewport.
+    val mode = app.webApp.userAgentMode
+    val userAgent = UserAgents.resolve(mode, app.webApp.customUserAgent, WebSettings.getDefaultUserAgent(this))
     wv.settings.apply {
       javaScriptEnabled = true
       domStorageEnabled = true
       mediaPlaybackRequiresUserGesture = true
       setSupportMultipleWindows(false)
 
-      // FR-53: user agent; desktop mode also needs a desktop-sized viewport.
-      val mode = app.webApp.userAgentMode
-      UserAgents.resolve(mode, app.webApp.customUserAgent, WebSettings.getDefaultUserAgent(this@WebAppActivity))
-        ?.let { userAgentString = it }
+      userAgent?.let { userAgentString = it }
       if (mode == UserAgentMode.DESKTOP) {
         useWideViewPort = true
         loadWithOverviewMode = true
@@ -145,6 +147,9 @@ class WebAppActivity : ComponentActivity() {
     profile.cookieManager.setAcceptThirdPartyCookies(wv, true)
     wv.webViewClient = WebAppClient()
     webView = wv
+    // Service worker requests ignore the custom user agent, so such web apps run without them.
+    val blocker = userAgent?.let { ServiceWorkerBlocker(this, profile).also { b -> b.install(wv) } }
+    serviceWorkerBlocker = blocker
 
     // FR-26: system bar areas use the site's theme color, with matching icon contrast.
     val barColor = app.webApp.themeColor.takeUnless { forceDark } ?: if (darkUi) Color.BLACK else Color.WHITE
@@ -169,7 +174,12 @@ class WebAppActivity : ComponentActivity() {
     setContentView(root)
 
     if (savedState == null || wv.restoreState(savedState) == null) {
-      wv.loadUrl(app.webApp.startUrl)
+      val startUrl = app.webApp.startUrl
+      if (blocker?.clearOnce(startUrl) == true) {
+        wv.postDelayed({ wv.loadUrl(startUrl) }, ServiceWorkerBlocker.CLEAR_DELAY_MS)
+      } else {
+        wv.loadUrl(startUrl)
+      }
     }
   }
 
@@ -211,6 +221,15 @@ class WebAppActivity : ComponentActivity() {
   }
 
   private inner class WebAppClient : WebViewClient() {
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+      if (!request.isForMainFrame) return
+      val url = request.url.toString()
+      // A leftover service worker may have caused this (see ServiceWorkerBlocker): retry once.
+      if (serviceWorkerBlocker?.onMainFrameError(url) == true) {
+        view.postDelayed({ view.loadUrl(url) }, ServiceWorkerBlocker.CLEAR_DELAY_MS)
+      }
+    }
+
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
       val url = request.url
       return when (url.scheme?.lowercase()) {
