@@ -46,17 +46,19 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-22** Back gesture → WebView history back; at history start → task moves to background.
 - **FR-23** Supported web features:
   - JavaScript, DOM storage, cookies incl. third-party cookies (needed for many login flows).
-  - File upload (`<input type="file">`) via system picker / photo picker.
-  - Downloads → public Downloads folder (DownloadManager), using the container's cookies.
-  - Camera, microphone, geolocation: site permission prompt → Android runtime permission; per-app decision remembered.
-  - Fullscreen video (`onShowCustomView`).
+  - File upload (`<input type="file">`) via the system document picker (single/multiple, accept types); no direct camera capture.
+  - Downloads → public Downloads folder (DownloadManager), using the container's cookies and the web app's user agent. `blob:`/`data:` downloads are not supported yet (would need a JS bridge).
+  - Camera, microphone, geolocation: Webshelf dialog "Allow <host>?" (Allow/Block) → Android runtime permission. Decision remembered per web app + origin (dismissing the dialog is not remembered); "Reset site permissions" in the edit screen. DRM playback (protected media id) is granted without asking; MIDI sysex is denied.
+  - Fullscreen video (`onShowCustomView`), system bars hidden; back leaves fullscreen.
 - **FR-24** **External links** (off-domain, not part of an auth redirect), configurable per web app:
   - **Popover (default):** overlay sheet with a WebView in the **same container** as the web app; actions *Close*, *Open in browser*, *Copy link*; content inside the popover may navigate freely.
   - **Open in browser:** hand off to the default browser.
   - **Stay in app:** navigate within the main WebView.
-  - "In-scope" = same registrable domain (eTLD+1) as the start URL. Auth/SSO redirects (e.g. `accounts.google.com`, `login.microsoftonline.com`) stay in the main WebView – maintained allowlist + per-app additional allowed domains.
+  - "In-scope" = same registrable domain (eTLD+1, via the public suffix list) as the start URL. Auth/SSO hosts (e.g. `accounts.google.com`, `login.microsoftonline.com`, Okta, Auth0) stay in the main WebView – maintained allowlist + per-app additional domains (FR-55).
+  - Only **user-initiated main-frame navigations** (link taps) can be external. Redirects and script-initiated navigations always stay in the app, so OAuth/SSO flows via arbitrary identity providers keep working.
+  - Popups (`window.open`, `target=_blank`) always open in the popover, independent of the mode, so login popups keep their `opener`. Popovers don't open further popups.
   - Non-http(s) schemes (`mailto:`, `tel:`, `intent:`, app links) → handed to Android.
-- **FR-25** Minimal chrome: no toolbar by default; an overflow/handle gives Reload, Copy URL, Open in browser, Go to start URL, Web app settings.
+- **FR-25** Minimal chrome: no toolbar by default; an overflow/handle gives Reload, Copy URL, Open in browser, Go to start URL, Web app settings. *(not scheduled yet, see 9)*
 - **FR-26** Edge-to-edge; system bars tinted with theme color.
 
 ### 3.4 Home-screen shortcuts
@@ -119,7 +121,8 @@ WebApp(
   externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains,
   forceDark, blockTrackers, allowHttp, createdAt
 )
-SitePermission(webAppId, origin, permission, granted)
+SitePermission(webAppId, origin, permission /* CAMERA | MICROPHONE | LOCATION */, granted)  // cascade-deleted with the web app
+WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains (comma-separated text)
 ```
 
 ## 6. Out of Scope (v1)
@@ -147,6 +150,7 @@ SitePermission(webAppId, origin, permission, granted)
 2. Import conflict handling? → **Skip existing (matched by start URL), add new.**
 3. Should a running web app be lockable (biometric) – e.g. for banking? → **Not in v1.**
 4. ~~Package name~~ → resolved: **`de.hellerhoff.webshelf`** (confirmed 2026-11-23).
+5. FR-25 (in-app overflow: reload, copy URL, open in browser, go to start URL, settings) is not part of any milestone yet. → Proposed: add to **M5**.
 
 ## 10. Decision Log
 
@@ -156,6 +160,7 @@ SitePermission(webAppId, origin, permission, granted)
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-24 | M4: FR-24 refined — only user-initiated main-frame navigations count as external (keeps SSO flows working), popups always open in the popover; eTLD+1 via OkHttp's public suffix list; FR-23 details (permission dialog + reset, DRM auto-grant, blob downloads unsupported, no camera capture in file picker); FR-55 implemented in edit screen; Room schema v4 (site_permissions). FR-25 found unscheduled → open point 5 | Implementation of M4 |
 | 2026-11-23 | FR-53: web apps with a non-default user agent run without service workers | Bug: Microsoft Teams (Desktop UA) failed with net::ERR_FAILED after login, because its service worker fetched with the mobile WebView UA and got redirected to "unsupported browser". User chose auto-disable over a per-app toggle or re-fetching SW requests |
 | 2026-11-23 | M3: edit screen (FR-50–FR-56, FR-59 added), container picker in add + edit (FR-4, FR-42), container screen (FR-43: clear data = switch to fresh profile, delete moves apps to new containers), web apps now follow system light/dark and FR-56 means "always dark"; data model: `iconSource` replaced by nullable `iconPath` + `iconMaskable`; Room schema v3 | Implementation of M3 |
 | 2026-11-23 | M2: FR-2 title order changed to prefer manifest `short_name`; SVG and http icons excluded; FR-30 adaptive icon rendering defined; shortcut "Add to home screen" also in shelf menu; task icon in Recents uses the web app icon; system bar areas use the theme color, white if none (FR-26). Room schema v2 (auto-migration). Editing title/icon and updating pinned shortcuts (FR-32 update part) is in M3 together with the edit screen | Implementation of M2 |

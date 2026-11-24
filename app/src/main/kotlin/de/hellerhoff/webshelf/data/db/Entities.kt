@@ -48,7 +48,45 @@ data class WebAppEntity(
   val customUserAgent: String? = null,
   /** FR-56: always render dark, darkening sites without their own dark theme. */
   @ColumnInfo(defaultValue = "0") val forceDark: Boolean = false,
+  /** FR-24 / FR-55 */
+  @ColumnInfo(defaultValue = "POPOVER") val externalLinkMode: ExternalLinkMode = ExternalLinkMode.POPOVER,
+  /** FR-55: additional in-scope domains, separated by commas/whitespace. */
+  @ColumnInfo(defaultValue = "") val extraAllowedDomains: String = "",
 )
+
+/** What happens with links leaving the web app's domain (FR-24). */
+enum class ExternalLinkMode {
+  POPOVER,
+  BROWSER,
+  IN_APP,
+}
+
+/** A remembered site permission decision per web app and origin (FR-23). */
+@Entity(
+  tableName = "site_permissions",
+  primaryKeys = ["webAppId", "origin", "permission"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = WebAppEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["webAppId"],
+        onDelete = ForeignKey.CASCADE,
+      )
+    ],
+)
+data class SitePermissionEntity(
+  val webAppId: Long,
+  val origin: String,
+  val permission: SitePermission,
+  val granted: Boolean,
+)
+
+enum class SitePermission {
+  CAMERA,
+  MICROPHONE,
+  LOCATION,
+}
 
 /** User agent choice per web app (FR-53). */
 enum class UserAgentMode {

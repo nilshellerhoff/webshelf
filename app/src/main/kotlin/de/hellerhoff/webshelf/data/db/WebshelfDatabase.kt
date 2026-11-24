@@ -13,15 +13,18 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 @Database(
-  entities = [ContainerEntity::class, WebAppEntity::class],
-  version = 3,
+  entities = [ContainerEntity::class, WebAppEntity::class, SitePermissionEntity::class],
+  version = 4,
   exportSchema = true,
-  autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+  autoMigrations =
+    [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class WebshelfDatabase : RoomDatabase() {
   abstract fun containerDao(): ContainerDao
 
   abstract fun webAppDao(): WebAppDao
+
+  abstract fun sitePermissionDao(): SitePermissionDao
 }
 
 @Module
@@ -35,4 +38,6 @@ object DatabaseModule {
   @Provides fun containerDao(db: WebshelfDatabase): ContainerDao = db.containerDao()
 
   @Provides fun webAppDao(db: WebshelfDatabase): WebAppDao = db.webAppDao()
+
+  @Provides fun sitePermissionDao(db: WebshelfDatabase): SitePermissionDao = db.sitePermissionDao()
 }

@@ -2,6 +2,7 @@ package de.hellerhoff.webshelf.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -29,6 +30,21 @@ interface ContainerDao {
   @Query("DELETE FROM containers WHERE id = :id") suspend fun delete(id: Long)
 
   @Query("SELECT profileName FROM containers") suspend fun allProfileNames(): List<String>
+}
+
+@Dao
+interface SitePermissionDao {
+  @Query(
+    "SELECT granted FROM site_permissions WHERE webAppId = :webAppId AND origin = :origin AND permission = :permission"
+  )
+  suspend fun get(webAppId: Long, origin: String, permission: SitePermission): Boolean?
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(entity: SitePermissionEntity)
+
+  @Query("DELETE FROM site_permissions WHERE webAppId = :webAppId") suspend fun clear(webAppId: Long)
+
+  @Query("SELECT COUNT(*) FROM site_permissions WHERE webAppId = :webAppId")
+  fun observeCount(webAppId: Long): Flow<Int>
 }
 
 @Dao

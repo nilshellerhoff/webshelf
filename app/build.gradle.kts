@@ -59,6 +59,8 @@ dependencies {
   // Website metadata (FR-2)
   implementation(libs.jsoup)
   implementation(libs.kotlinx.serialization.json)
+  // Public suffix list for link scope (FR-24)
+  implementation(libs.okhttp)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

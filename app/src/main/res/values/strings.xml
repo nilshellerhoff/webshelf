@@ -72,4 +72,34 @@
     <!-- Web app -->
     <string name="webapp_not_found">This web app no longer exists.</string>
     <string name="webapp_no_handler">No app found to open this link.</string>
+
+    <!-- Popover (FR-24) -->
+    <string name="popover_close">Close</string>
+    <string name="popover_open_in_browser">Open in browser</string>
+    <string name="popover_copy_link">Copy link</string>
+    <string name="link_copied">Link copied</string>
+
+    <!-- Downloads (FR-23) -->
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_failed">Download could not be started.</string>
+    <string name="download_unsupported">This download type is not supported.</string>
+
+    <!-- Site permissions (FR-23) -->
+    <string name="permission_title">Allow %1$s?</string>
+    <string name="permission_message">The website wants to use your %1$s. Your choice is remembered for this web app.</string>
+    <string name="permission_camera">camera</string>
+    <string name="permission_microphone">microphone</string>
+    <string name="permission_location">location</string>
+    <string name="permission_allow">Allow</string>
+    <string name="permission_block">Block</string>
+
+    <!-- Edit: links & permissions (FR-55, FR-23) -->
+    <string name="edit_external_links">External links</string>
+    <string name="link_mode_popover">Open in popover</string>
+    <string name="link_mode_browser">Open in browser</string>
+    <string name="link_mode_in_app">Stay in web app</string>
+    <string name="edit_extra_domains">Additional in-app domains</string>
+    <string name="edit_extra_domains_hint">Comma-separated, e.g. sso.example.com, example.org</string>
+    <string name="edit_reset_permissions">Reset site permissions (%1$d)</string>
+    <string name="edit_permissions_reset">Site permissions reset</string>
 </resources>

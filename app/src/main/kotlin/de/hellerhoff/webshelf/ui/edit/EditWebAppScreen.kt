@@ -47,6 +47,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hellerhoff.webshelf.R
 import de.hellerhoff.webshelf.data.db.ContainerEntity
+import de.hellerhoff.webshelf.data.db.ExternalLinkMode
 import de.hellerhoff.webshelf.data.db.UserAgentMode
 import de.hellerhoff.webshelf.data.db.WebAppEntity
 import de.hellerhoff.webshelf.ui.WebAppIcon
@@ -59,6 +60,7 @@ import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 fun EditWebAppScreen(webAppId: Long, onDone: () -> Unit, viewModel: EditWebAppViewModel = hiltViewModel()) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val containers by viewModel.containers.collectAsStateWithLifecycle()
+  val permissionCount by viewModel.permissionCount.collectAsStateWithLifecycle()
   LaunchedEffect(webAppId) { viewModel.load(webAppId) }
   LaunchedEffect(state.saved) { if (state.saved) onDone() }
 
@@ -70,6 +72,7 @@ fun EditWebAppScreen(webAppId: Long, onDone: () -> Unit, viewModel: EditWebAppVi
   EditWebAppContent(
     state = state,
     containers = containers,
+    permissionCount = permissionCount,
     onTitleChange = viewModel::onTitleChange,
     onStartUrlChange = viewModel::onStartUrlChange,
     onRefetchIcon = viewModel::refetchIcon,
@@ -81,6 +84,9 @@ fun EditWebAppScreen(webAppId: Long, onDone: () -> Unit, viewModel: EditWebAppVi
     onCustomUserAgentChange = viewModel::onCustomUserAgentChange,
     onForceDarkChange = viewModel::onForceDarkChange,
     onContainerChange = viewModel::onContainerChange,
+    onExternalLinkModeChange = viewModel::onExternalLinkModeChange,
+    onExtraDomainsChange = viewModel::onExtraDomainsChange,
+    onResetPermissions = viewModel::resetPermissions,
     onMessageShown = viewModel::onMessageShown,
     onSave = viewModel::save,
     onBack = onDone,
@@ -92,6 +98,7 @@ fun EditWebAppScreen(webAppId: Long, onDone: () -> Unit, viewModel: EditWebAppVi
 fun EditWebAppContent(
   state: EditWebAppUiState,
   containers: List<ContainerEntity>,
+  permissionCount: Int,
   onTitleChange: (String) -> Unit,
   onStartUrlChange: (String) -> Unit,
   onRefetchIcon: () -> Unit,
@@ -101,6 +108,9 @@ fun EditWebAppContent(
   onCustomUserAgentChange: (String) -> Unit,
   onForceDarkChange: (Boolean) -> Unit,
   onContainerChange: (Long?) -> Unit,
+  onExternalLinkModeChange: (ExternalLinkMode) -> Unit,
+  onExtraDomainsChange: (String) -> Unit,
+  onResetPermissions: () -> Unit,
   onMessageShown: () -> Unit,
   onSave: () -> Unit,
   onBack: () -> Unit,
@@ -110,6 +120,7 @@ fun EditWebAppContent(
     when (state.message) {
       EditMessage.NoIconFound -> stringResource(R.string.edit_no_icon_found)
       EditMessage.ImageNotReadable -> stringResource(R.string.edit_image_not_readable)
+      EditMessage.PermissionsReset -> stringResource(R.string.edit_permissions_reset)
       null -> null
     }
   LaunchedEffect(messageText) {
@@ -251,6 +262,35 @@ fun EditWebAppContent(
         }
         Switch(checked = state.forceDark, onCheckedChange = null)
       }
+
+      // External links (FR-24, FR-55)
+      OptionDropdown(
+        label = stringResource(R.string.edit_external_links),
+        options =
+          listOf(
+            ExternalLinkMode.POPOVER to stringResource(R.string.link_mode_popover),
+            ExternalLinkMode.BROWSER to stringResource(R.string.link_mode_browser),
+            ExternalLinkMode.IN_APP to stringResource(R.string.link_mode_in_app),
+          ),
+        selected = state.externalLinkMode,
+        onSelect = onExternalLinkModeChange,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      if (state.externalLinkMode != ExternalLinkMode.IN_APP) {
+        OutlinedTextField(
+          value = state.extraAllowedDomains,
+          onValueChange = onExtraDomainsChange,
+          label = { Text(stringResource(R.string.edit_extra_domains)) },
+          supportingText = { Text(stringResource(R.string.edit_extra_domains_hint)) },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+
+      // Site permissions (FR-23)
+      TextButton(onClick = onResetPermissions, enabled = permissionCount > 0) {
+        Text(stringResource(R.string.edit_reset_permissions, permissionCount))
+      }
     }
   }
 }
@@ -270,6 +310,7 @@ private fun EditWebAppPreview() {
           userAgentMode = UserAgentMode.CUSTOM,
         ),
       containers = listOf(ContainerEntity(1, "GitHub", "p1", 0), ContainerEntity(2, "Work", "p2", 0)),
+      permissionCount = 2,
       onTitleChange = {},
       onStartUrlChange = {},
       onRefetchIcon = {},
@@ -279,6 +320,9 @@ private fun EditWebAppPreview() {
       onCustomUserAgentChange = {},
       onForceDarkChange = {},
       onContainerChange = {},
+      onExternalLinkModeChange = {},
+      onExtraDomainsChange = {},
+      onResetPermissions = {},
       onMessageShown = {},
       onSave = {},
       onBack = {},

@@ -8,6 +8,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.hellerhoff.webshelf.data.IconChange
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.ContainerEntity
+import de.hellerhoff.webshelf.data.db.ExternalLinkMode
+import de.hellerhoff.webshelf.data.db.SitePermissionDao
 import de.hellerhoff.webshelf.data.db.UserAgentMode
 import de.hellerhoff.webshelf.data.db.WebAppEntity
 import de.hellerhoff.webshelf.icons.IconStore
@@ -17,7 +19,10 @@ import de.hellerhoff.webshelf.web.UrlNormalizer
 import de.hellerhoff.webshelf.web.metadata.MetadataFetcher
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -27,6 +32,7 @@ import kotlinx.coroutines.launch
 enum class EditMessage {
   NoIconFound,
   ImageNotReadable,
+  PermissionsReset,
 }
 
 data class EditWebAppUiState(
@@ -41,6 +47,8 @@ data class EditWebAppUiState(
   val userAgentMode: UserAgentMode = UserAgentMode.SYSTEM,
   val customUserAgent: String = "",
   val forceDark: Boolean = false,
+  val externalLinkMode: ExternalLinkMode = ExternalLinkMode.POPOVER,
+  val extraAllowedDomains: String = "",
   /** Selected container; null = move to a new container. */
   val containerId: Long? = null,
   val message: EditMessage? = null,
@@ -59,6 +67,7 @@ constructor(
   private val iconStore: IconStore,
   private val fetcher: MetadataFetcher,
   private val maintenance: ContainerMaintenance,
+  private val sitePermissionDao: SitePermissionDao,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(EditWebAppUiState())
@@ -70,10 +79,20 @@ constructor(
   private var iconChange: IconChange = IconChange.None
   private var themeColor: Int? = null
   private var loadedId: Long? = null
+  private val webAppId = MutableStateFlow<Long?>(null)
+
+  /** Number of remembered site permission decisions (FR-23). */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  val permissionCount: StateFlow<Int> =
+    webAppId
+      .filterNotNull()
+      .flatMapLatest { sitePermissionDao.observeCount(it) }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
   fun load(webAppId: Long) {
     if (loadedId == webAppId) return
     loadedId = webAppId
+    this.webAppId.value = webAppId
     viewModelScope.launch {
       val app = repository.get(webAppId) ?: return@launch
       themeColor = app.themeColor
@@ -87,6 +106,8 @@ constructor(
           userAgentMode = app.userAgentMode,
           customUserAgent = app.customUserAgent.orEmpty(),
           forceDark = app.forceDark,
+          externalLinkMode = app.externalLinkMode,
+          extraAllowedDomains = app.extraAllowedDomains,
           containerId = app.containerId,
         )
       }
@@ -104,6 +125,19 @@ constructor(
   fun onForceDarkChange(v: Boolean) = _uiState.update { it.copy(forceDark = v) }
 
   fun onContainerChange(v: Long?) = _uiState.update { it.copy(containerId = v) }
+
+  fun onExternalLinkModeChange(v: ExternalLinkMode) = _uiState.update { it.copy(externalLinkMode = v) }
+
+  fun onExtraDomainsChange(v: String) = _uiState.update { it.copy(extraAllowedDomains = v) }
+
+  /** Forget all remembered site permission decisions of this web app (FR-23). */
+  fun resetPermissions() {
+    val id = loadedId ?: return
+    viewModelScope.launch {
+      sitePermissionDao.clear(id)
+      _uiState.update { it.copy(message = EditMessage.PermissionsReset) }
+    }
+  }
 
   fun onMessageShown() = _uiState.update { it.copy(message = null) }
 
@@ -165,6 +199,8 @@ constructor(
           userAgentMode = state.userAgentMode,
           customUserAgent = state.customUserAgent.trim().ifEmpty { null },
           forceDark = state.forceDark,
+          externalLinkMode = state.externalLinkMode,
+          extraAllowedDomains = state.extraAllowedDomains.trim(),
           containerId = state.containerId ?: original.containerId,
         )
       val saved =
@@ -180,6 +216,8 @@ constructor(
           saved.userAgentMode != original.userAgentMode ||
           saved.customUserAgent != original.customUserAgent ||
           saved.forceDark != original.forceDark ||
+          saved.externalLinkMode != original.externalLinkMode ||
+          saved.extraAllowedDomains != original.extraAllowedDomains ||
           saved.containerId != original.containerId ||
           saved.themeColor != original.themeColor
       maintenance.cleanUp(closeWebAppIds = if (needsRestart) listOf(saved.id) else emptyList())

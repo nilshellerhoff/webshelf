@@ -12,7 +12,13 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Message
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -37,13 +43,17 @@ import androidx.webkit.WebViewFeature
 import dagger.hilt.android.AndroidEntryPoint
 import de.hellerhoff.webshelf.R
 import de.hellerhoff.webshelf.data.WebAppRepository
+import de.hellerhoff.webshelf.data.db.ExternalLinkMode
+import de.hellerhoff.webshelf.data.db.SitePermissionDao
 import de.hellerhoff.webshelf.data.db.UserAgentMode
+import de.hellerhoff.webshelf.data.db.WebAppEntity
 import de.hellerhoff.webshelf.data.db.WebAppWithContainer
 import de.hellerhoff.webshelf.icons.IconStore
 import de.hellerhoff.webshelf.ui.WebViewUnsupportedScreen
 import de.hellerhoff.webshelf.ui.theme.WebshelfTheme
 import de.hellerhoff.webshelf.web.ContainerMaintenance
 import de.hellerhoff.webshelf.web.ContainerProfiles
+import de.hellerhoff.webshelf.web.LinkPolicy
 import de.hellerhoff.webshelf.web.UserAgents
 import de.hellerhoff.webshelf.web.metadata.CssColor
 import javax.inject.Inject
@@ -53,6 +63,9 @@ import kotlinx.coroutines.launch
  * Runs a single web app full-screen in its own task (FR-20, FR-21), bound to the WebView profile
  * of its container (FR-40). Launched in document mode so each web app gets its own Recents entry;
  * re-launching an already open web app brings its existing task to the front.
+ *
+ * Web features (FR-23, FR-24): external-link popover, popups, downloads, file uploads, site
+ * permissions and fullscreen video.
  */
 @AndroidEntryPoint
 class WebAppActivity : ComponentActivity() {
@@ -61,10 +74,20 @@ class WebAppActivity : ComponentActivity() {
   @Inject lateinit var containerProfiles: ContainerProfiles
   @Inject lateinit var iconStore: IconStore
   @Inject lateinit var maintenance: ContainerMaintenance
+  @Inject lateinit var sitePermissionDao: SitePermissionDao
 
   private var webView: WebView? = null
   private var profile: Profile? = null
+  private var app: WebAppEntity? = null
+  private var userAgent: String? = null
+  private var extraDomains: List<String> = emptyList()
   private var serviceWorkerBlocker: ServiceWorkerBlocker? = null
+  private var popover: PopoverDialog? = null
+  private var permissions: SitePermissionController? = null
+
+  // Registered as properties so the result launchers exist before the activity is STARTED.
+  private val fileChooser = FileChooserController(this)
+  private val fullscreen = FullscreenController()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -80,9 +103,12 @@ class WebAppActivity : ComponentActivity() {
       finishAndRemoveTask()
       return
     }
+    permissions = SitePermissionController(this, webAppId, sitePermissionDao)
 
-    // FR-22: back navigates history; at the start of history the task goes to the background.
+    // FR-22: back leaves fullscreen, then navigates history; at the start of history the task
+    // goes to the background.
     onBackPressedDispatcher.addCallback(this) {
+      if (fullscreen.hide(notifyWebView = true)) return@addCallback
       val wv = webView
       if (wv != null && wv.canGoBack()) wv.goBack() else moveTaskToBack(true)
     }
@@ -103,56 +129,32 @@ class WebAppActivity : ComponentActivity() {
     }
   }
 
-  @SuppressLint("SetJavaScriptEnabled", "RequiresFeature") // MULTI_PROFILE checked in onCreate.
+  @SuppressLint("RequiresFeature") // MULTI_PROFILE checked in onCreate.
   private fun showWebApp(app: WebAppWithContainer, icon: Bitmap?, savedState: Bundle?) {
-    setTaskDescription(app.webApp.title, icon)
+    val webApp = app.webApp
+    this.app = webApp
+    setTaskDescription(webApp.title, icon)
 
     // FR-56: a dark theme makes the WebView render dark (prefers-color-scheme + darkening).
     // Must be applied before the WebView is created, as it reads the context theme.
-    val forceDark = app.webApp.forceDark
-    if (forceDark) setTheme(R.style.Theme_Webshelf_WebApp_Dark)
+    if (webApp.forceDark) setTheme(R.style.Theme_Webshelf_WebApp_Dark)
     val darkUi =
-      forceDark ||
+      webApp.forceDark ||
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     val profile = containerProfiles.getOrCreate(app.container.profileName)
     this.profile = profile
-
-    val wv = WebView(this)
-    // Must happen before any other use of this WebView instance.
-    WebViewCompat.setProfile(wv, profile.name)
-    // FR-53: user agent; desktop mode also needs a desktop-sized viewport.
-    val mode = app.webApp.userAgentMode
-    val userAgent = UserAgents.resolve(mode, app.webApp.customUserAgent, WebSettings.getDefaultUserAgent(this))
-    wv.settings.apply {
-      javaScriptEnabled = true
-      domStorageEnabled = true
-      mediaPlaybackRequiresUserGesture = true
-      setSupportMultipleWindows(false)
-
-      userAgent?.let { userAgentString = it }
-      if (mode == UserAgentMode.DESKTOP) {
-        useWideViewPort = true
-        loadWithOverviewMode = true
-        setSupportZoom(true)
-        builtInZoomControls = true
-        displayZoomControls = false
-      }
-    }
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-      WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, forceDark)
-    }
-    // FR-23: third-party cookies are required by many login flows.
-    profile.cookieManager.setAcceptCookie(true)
-    profile.cookieManager.setAcceptThirdPartyCookies(wv, true)
-    wv.webViewClient = WebAppClient()
-    webView = wv
+    userAgent = UserAgents.resolve(webApp.userAgentMode, webApp.customUserAgent, WebSettings.getDefaultUserAgent(this))
+    extraDomains = LinkPolicy.parseDomains(webApp.extraAllowedDomains)
     // Service worker requests ignore the custom user agent, so such web apps run without them.
-    val blocker = userAgent?.let { ServiceWorkerBlocker(this, profile).also { b -> b.install(wv) } }
-    serviceWorkerBlocker = blocker
+    serviceWorkerBlocker = userAgent?.let { ServiceWorkerBlocker(this, profile) }
+
+    val wv = createWebView(isPopover = false)
+    wv.webViewClient = MainClient()
+    webView = wv
 
     // FR-26: system bar areas use the site's theme color, with matching icon contrast.
-    val barColor = app.webApp.themeColor.takeUnless { forceDark } ?: if (darkUi) Color.BLACK else Color.WHITE
+    val barColor = webApp.themeColor.takeUnless { webApp.forceDark } ?: if (darkUi) Color.BLACK else Color.WHITE
     val root = FrameLayout(this)
     root.setBackgroundColor(barColor)
     WindowInsetsControllerCompat(window, root).apply {
@@ -174,14 +176,202 @@ class WebAppActivity : ComponentActivity() {
     setContentView(root)
 
     if (savedState == null || wv.restoreState(savedState) == null) {
-      val startUrl = app.webApp.startUrl
-      if (blocker?.clearOnce(startUrl) == true) {
+      val startUrl = webApp.startUrl
+      if (serviceWorkerBlocker?.clearOnce(startUrl) == true) {
         wv.postDelayed({ wv.loadUrl(startUrl) }, ServiceWorkerBlocker.CLEAR_DELAY_MS)
       } else {
         wv.loadUrl(startUrl)
       }
     }
   }
+
+  /** A WebView bound to the web app's container with its settings (main view and popovers). */
+  @SuppressLint("SetJavaScriptEnabled", "RequiresFeature")
+  private fun createWebView(isPopover: Boolean): WebView {
+    val webApp = checkNotNull(app)
+    val profile = checkNotNull(profile)
+    val wv = WebView(this)
+    // Must happen before any other use of this WebView instance.
+    WebViewCompat.setProfile(wv, profile.name)
+    wv.settings.apply {
+      javaScriptEnabled = true
+      domStorageEnabled = true
+      mediaPlaybackRequiresUserGesture = true
+      // window.open / target=_blank create real windows (shown in the popover) so login popups
+      // keep their opener; popovers themselves don't open further windows.
+      setSupportMultipleWindows(!isPopover)
+
+      // FR-53: user agent; desktop mode also needs a desktop-sized viewport.
+      userAgent?.let { userAgentString = it }
+      if (webApp.userAgentMode == UserAgentMode.DESKTOP) {
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        setSupportZoom(true)
+        builtInZoomControls = true
+        displayZoomControls = false
+      }
+    }
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+      WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, webApp.forceDark)
+    }
+    // FR-23: third-party cookies are required by many login flows.
+    profile.cookieManager.setAcceptCookie(true)
+    profile.cookieManager.setAcceptThirdPartyCookies(wv, true)
+    serviceWorkerBlocker?.install(wv)
+    wv.setDownloadListener { url, ua, contentDisposition, mimeType, _ ->
+      Downloads.enqueue(this, profile, url, ua, contentDisposition, mimeType)
+    }
+    wv.webChromeClient = ChromeClient(isPopover)
+    return wv
+  }
+
+  // --- FR-24: external links & popups ---------------------------------------------------------
+
+  private fun showPopover(url: String?): PopoverDialog {
+    popover?.dismiss()
+    val child = createWebView(isPopover = true)
+    child.webViewClient = PopoverClient()
+    val dialog =
+      PopoverDialog(
+        this,
+        child,
+        onOpenInBrowser = ::openInBrowser,
+        onDismissed = { if (popover === it) popover = null },
+      )
+    popover = dialog
+    dialog.show()
+    url?.let {
+      dialog.update(url = it)
+      child.loadUrl(it)
+    }
+    return dialog
+  }
+
+  private fun handleExternalLink(url: String): Boolean =
+    when (app?.externalLinkMode ?: ExternalLinkMode.POPOVER) {
+      ExternalLinkMode.IN_APP -> false
+      ExternalLinkMode.POPOVER -> {
+        showPopover(url)
+        true
+      }
+      ExternalLinkMode.BROWSER -> {
+        openInBrowser(url)
+        true
+      }
+    }
+
+  private fun openInBrowser(url: String) {
+    try {
+      startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+    } catch (_: ActivityNotFoundException) {
+      Toast.makeText(this, R.string.webapp_no_handler, Toast.LENGTH_SHORT).show()
+    }
+  }
+
+  private inner class MainClient : WebViewClient() {
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+      if (!request.isForMainFrame) return
+      val url = request.url.toString()
+      // A leftover service worker may have caused this (see ServiceWorkerBlocker): retry once.
+      if (serviceWorkerBlocker?.onMainFrameError(url) == true) {
+        view.postDelayed({ view.loadUrl(url) }, ServiceWorkerBlocker.CLEAR_DELAY_MS)
+      }
+    }
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+      val url = request.url
+      return when (url.scheme?.lowercase()) {
+        "http",
+        "https" -> {
+          val webApp = app ?: return false
+          val external =
+            LinkPolicy.isExternal(
+              url = url.toString(),
+              startUrl = webApp.startUrl,
+              extraDomains = extraDomains,
+              isMainFrame = request.isForMainFrame,
+              hasGesture = request.hasGesture(),
+              isRedirect = request.isRedirect,
+            )
+          external && handleExternalLink(url.toString())
+        }
+        else -> {
+          openExternally(url)
+          true
+        }
+      }
+    }
+  }
+
+  /** Inside the popover everything web stays there; only non-web schemes leave. */
+  private inner class PopoverClient : WebViewClient() {
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+      val url = request.url
+      return when (url.scheme?.lowercase()) {
+        "http",
+        "https" -> false
+        else -> {
+          openExternally(url)
+          true
+        }
+      }
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+      if (view === popover?.webView) popover?.update(url = url)
+    }
+  }
+
+  // --- FR-23: permissions, uploads, fullscreen, popups -----------------------------------------
+
+  private inner class ChromeClient(private val isPopover: Boolean) : WebChromeClient() {
+
+    override fun onPermissionRequest(request: PermissionRequest) {
+      permissions?.onPermissionRequest(request) ?: request.deny()
+    }
+
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+      permissions?.onGeolocationPrompt(origin, callback) ?: callback.invoke(origin, false, false)
+    }
+
+    override fun onShowFileChooser(
+      webView: WebView,
+      filePathCallback: ValueCallback<Array<Uri>>,
+      fileChooserParams: FileChooserParams,
+    ): Boolean = fileChooser.show(filePathCallback, fileChooserParams)
+
+    override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+      val targetWindow = if (isPopover) popover?.window else window
+      if (targetWindow == null) callback.onCustomViewHidden()
+      else fullscreen.show(targetWindow, view, callback)
+    }
+
+    override fun onHideCustomView() {
+      fullscreen.hide(notifyWebView = false)
+    }
+
+    override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+      if (isPopover) return false
+      val dialog = showPopover(url = null)
+      (resultMsg.obj as WebView.WebViewTransport).webView = dialog.webView
+      resultMsg.sendToTarget()
+      return true
+    }
+
+    override fun onCloseWindow(window: WebView) {
+      if (window === popover?.webView) popover?.dismiss()
+    }
+
+    override fun onReceivedTitle(view: WebView, title: String?) {
+      if (isPopover && view === popover?.webView) popover?.update(title = title.orEmpty())
+    }
+
+    override fun onProgressChanged(view: WebView, newProgress: Int) {
+      if (isPopover && view === popover?.webView) popover?.update(url = view.url, progress = newProgress)
+    }
+  }
+
+  // --- Lifecycle --------------------------------------------------------------------------------
 
   /** Own title and icon in Recents (FR-21). */
   private fun setTaskDescription(title: String, icon: Bitmap?) {
@@ -215,33 +405,11 @@ class WebAppActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
+    fullscreen.hide(notifyWebView = false)
+    popover?.dismiss()
     webView?.destroy()
     webView = null
     super.onDestroy()
-  }
-
-  private inner class WebAppClient : WebViewClient() {
-    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-      if (!request.isForMainFrame) return
-      val url = request.url.toString()
-      // A leftover service worker may have caused this (see ServiceWorkerBlocker): retry once.
-      if (serviceWorkerBlocker?.onMainFrameError(url) == true) {
-        view.postDelayed({ view.loadUrl(url) }, ServiceWorkerBlocker.CLEAR_DELAY_MS)
-      }
-    }
-
-    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-      val url = request.url
-      return when (url.scheme?.lowercase()) {
-        // M1: all http(s) navigation stays in the web app. External-link handling is FR-24 (M4).
-        "http",
-        "https" -> false
-        else -> {
-          openExternally(url)
-          true
-        }
-      }
-    }
   }
 
   /** Hands non-web schemes (mailto:, tel:, intent:, app links …) to Android (FR-24). */
