@@ -14,6 +14,8 @@ interface ContainerDao {
 
   @Query("SELECT * FROM containers WHERE id = :id") suspend fun get(id: Long): ContainerEntity?
 
+  @Query("SELECT * FROM containers") suspend fun getAll(): List<ContainerEntity>
+
   @Query("SELECT * FROM containers ORDER BY name COLLATE NOCASE")
   fun observeAll(): Flow<List<ContainerEntity>>
 
@@ -53,6 +55,8 @@ interface WebAppDao {
   fun observeAll(): Flow<List<WebAppEntity>>
 
   @Query("SELECT * FROM web_apps WHERE id = :id") suspend fun get(id: Long): WebAppEntity?
+
+  @Query("SELECT * FROM web_apps ORDER BY title COLLATE NOCASE") suspend fun getAll(): List<WebAppEntity>
 
   @Transaction
   @Query("SELECT * FROM web_apps WHERE id = :id")

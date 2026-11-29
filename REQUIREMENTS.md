@@ -82,23 +82,25 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-54** Container assignment.
 - **FR-55** External-link behavior: Popover (default) / Open in browser / Stay in app; extra in-scope domains.
 - **FR-56** **Force dark mode** on/off: the web app always renders dark (dark activity theme → `prefers-color-scheme: dark` + algorithmic darkening for sites without a dark theme). When off, web apps follow the system light/dark setting (sites with their own dark theme turn dark in system dark mode; no algorithmic darkening).
-- **FR-57** **Tracker/ad blocking** on/off (default: on ❓ see 9).
+- **FR-57** **Tracker/ad blocking** on/off; new web apps use the global default ("Block trackers in new web apps", on by default).
 - **FR-59** Settings that only take effect when the WebView is created (start URL, user agent, force dark, container, theme color) close a running instance of the web app on save. Editing title/icon updates a pinned shortcut (FR-32).
 - *Later:* text zoom, pull-to-refresh, orientation lock, keep screen on.
 
 ### 3.7 Tracker / ad blocking
-- **FR-60** Host-based blocking in `shouldInterceptRequest` (returns empty response for blocked hosts incl. subdomains).
-- **FR-61** Bundled hosts-style list (e.g. StevenBlack unified) shipped with the app.
-- **FR-62** Background refresh **weekly** via WorkManager (unmetered network); last update time + manual "Update now" in settings.
-- **FR-63** Lookup must be fast (in-memory hash set / suffix lookup, < 1 ms per request).
+- **FR-60** Host-based blocking in `shouldInterceptRequest` (empty 204 response for blocked hosts incl. subdomains), in the web app and its popover. Main-frame navigations and hosts of the web app's own registrable domain are never blocked.
+- **FR-61** Bundled StevenBlack unified hosts list (gzipped asset, ~82k domains as of 2026-11-28), attributed in Settings → About.
+- **FR-62** Background refresh **weekly** via WorkManager (unmetered network) from `raw.githubusercontent.com/StevenBlack/hosts`; downloads with < 10k domains are rejected. Settings shows domain count + last update and offers "Update now" (any network).
+- **FR-63** Lookup must be fast: sorted array of 64-bit FNV-1a hashes (~8 bytes/domain), binary search per host and parent domain; cached as a binary file so later starts load in milliseconds.
+- **FR-64** Scope limit: host-based blocking cannot block ads served from the site's own domains. In particular **YouTube ads are not blocked** (served via `youtube.com`/`googlevideo.com` like the videos). Cosmetic filters/scriptlets (uBlock-style) are out of scope for now (user decision 2026-11-29).
 
 ### 3.8 Backup / export
-- **FR-70** Export web apps + containers + settings (incl. icons) as a single file (JSON in a zip) via Storage Access Framework.
-- **FR-71** Import restores definitions; containers are recreated **empty** (no cookies/logins exported).
-- **FR-72** Import strategy on conflict: skip / replace ❓ see 9.
+- **FR-70** Export web apps + containers + settings (incl. icons) as a single file via Storage Access Framework: zip with `webshelf.json` (format version 1) and `icons/<id>.png`. Site permissions and pinned shortcuts are not exported.
+- **FR-71** Import adds web apps; containers are recreated **empty** (no cookies/logins exported), only if a web app uses them. Imports the global settings.
+- **FR-72** Import conflict: web apps whose start URL already exists are **skipped** (result shows imported/skipped counts). Invalid/non-https URLs are skipped too.
 
 ### 3.9 Global settings
-- Default user agent, default external-link behavior, default tracker blocking, app theme (system/light/dark), blocklist update, export/import, about.
+- Settings screen (shelf overflow → Settings), stored in DataStore: default tracker blocking, blocklist status + update, export/import, about (implemented in M5).
+- *Later:* default user agent, default external-link behavior, app theme (system/light/dark).
 
 ## 4. Non-Functional Requirements
 
@@ -119,7 +121,7 @@ WebApp(
   id, title, startUrl, iconPath? /* null = letter icon */, iconMaskable, themeColor?,
   containerId, userAgentMode /* SYSTEM | MOBILE | DESKTOP | CUSTOM */, customUserAgent?,
   externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains,
-  forceDark, blockTrackers, allowHttp, createdAt
+  forceDark, blockTrackers /* default true */, allowHttp, createdAt
 )
 SitePermission(webAppId, origin, permission /* CAMERA | MICROPHONE | LOCATION */, granted)  // cascade-deleted with the web app
 WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains (comma-separated text)
@@ -146,8 +148,8 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 5. **M5 – Blocking & backup:** tracker blocklist + WorkManager updates, export/import.
 
 ## 9. Remaining Open Points (proposed defaults)
-1. Tracker blocking on by default for new web apps? → **Yes.**
-2. Import conflict handling? → **Skip existing (matched by start URL), add new.**
+1. ~~Tracker blocking on by default for new web apps?~~ → resolved: **yes** (global default, FR-57).
+2. ~~Import conflict handling?~~ → resolved: **skip existing (matched by start URL), add new** (FR-72).
 3. Should a running web app be lockable (biometric) – e.g. for banking? → **Not in v1.**
 4. ~~Package name~~ → resolved: **`de.hellerhoff.webshelf`** (confirmed 2026-11-23).
 5. FR-25 (in-app overflow: reload, copy URL, open in browser, go to start URL, settings) is not part of any milestone. → **Deferred** (user decision 2026-11-29): not in M5; to be scheduled later.
@@ -160,6 +162,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-29 | M5: tracker blocking (FR-57, FR-60–FR-63) and backup (FR-70–FR-72) implemented; open points 1 and 2 resolved with their proposed defaults; Settings screen added (3.9, partial); FR-64 added: YouTube ads are not blocked, host-based blocking only (user chose option 1) | Implementation of M5; user decision on YouTube |
 | 2026-11-29 | FR-25 stays unscheduled (not added to M5) | User decision |
 | 2026-11-29 | FR-10/FR-11: shelf changed from grid to list; row = icon, title, edit icon, three-dot menu (Add to home screen, Delete); long-press menu removed | New requirement from user |
 | 2026-11-24 | M4: FR-24 refined — only user-initiated main-frame navigations count as external (keeps SSO flows working), popups always open in the popover; eTLD+1 via OkHttp's public suffix list; FR-23 details (permission dialog + reset, DRM auto-grant, blob downloads unsupported, no camera capture in file picker); FR-55 implemented in edit screen; Room schema v4 (site_permissions). FR-25 found unscheduled → open point 5 | Implementation of M4 |

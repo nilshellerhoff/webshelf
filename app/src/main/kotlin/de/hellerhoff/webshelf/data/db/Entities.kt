@@ -52,6 +52,8 @@ data class WebAppEntity(
   @ColumnInfo(defaultValue = "POPOVER") val externalLinkMode: ExternalLinkMode = ExternalLinkMode.POPOVER,
   /** FR-55: additional in-scope domains, separated by commas/whitespace. */
   @ColumnInfo(defaultValue = "") val extraAllowedDomains: String = "",
+  /** FR-57: host-based tracker/ad blocking. */
+  @ColumnInfo(defaultValue = "1") val blockTrackers: Boolean = true,
 )
 
 /** What happens with links leaving the web app's domain (FR-24). */

@@ -86,6 +86,7 @@ fun EditWebAppScreen(webAppId: Long, onDone: () -> Unit, viewModel: EditWebAppVi
     onContainerChange = viewModel::onContainerChange,
     onExternalLinkModeChange = viewModel::onExternalLinkModeChange,
     onExtraDomainsChange = viewModel::onExtraDomainsChange,
+    onBlockTrackersChange = viewModel::onBlockTrackersChange,
     onResetPermissions = viewModel::resetPermissions,
     onMessageShown = viewModel::onMessageShown,
     onSave = viewModel::save,
@@ -110,6 +111,7 @@ fun EditWebAppContent(
   onContainerChange: (Long?) -> Unit,
   onExternalLinkModeChange: (ExternalLinkMode) -> Unit,
   onExtraDomainsChange: (String) -> Unit,
+  onBlockTrackersChange: (Boolean) -> Unit,
   onResetPermissions: () -> Unit,
   onMessageShown: () -> Unit,
   onSave: () -> Unit,
@@ -287,6 +289,24 @@ fun EditWebAppContent(
         )
       }
 
+      // Tracker blocking (FR-57)
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+          Modifier.fillMaxWidth()
+            .toggleable(value = state.blockTrackers, role = Role.Switch, onValueChange = onBlockTrackersChange),
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text(stringResource(R.string.edit_block_trackers))
+          Text(
+            stringResource(R.string.edit_block_trackers_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(checked = state.blockTrackers, onCheckedChange = null)
+      }
+
       // Site permissions (FR-23)
       TextButton(onClick = onResetPermissions, enabled = permissionCount > 0) {
         Text(stringResource(R.string.edit_reset_permissions, permissionCount))
@@ -322,6 +342,7 @@ private fun EditWebAppPreview() {
       onContainerChange = {},
       onExternalLinkModeChange = {},
       onExtraDomainsChange = {},
+      onBlockTrackersChange = {},
       onResetPermissions = {},
       onMessageShown = {},
       onSave = {},

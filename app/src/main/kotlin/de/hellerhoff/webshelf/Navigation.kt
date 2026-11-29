@@ -9,6 +9,7 @@ import androidx.navigation3.ui.NavDisplay
 import de.hellerhoff.webshelf.ui.add.AddWebAppScreen
 import de.hellerhoff.webshelf.ui.containers.ContainersScreen
 import de.hellerhoff.webshelf.ui.edit.EditWebAppScreen
+import de.hellerhoff.webshelf.ui.settings.SettingsScreen
 import de.hellerhoff.webshelf.ui.shelf.ShelfScreen
 
 /**
@@ -36,11 +37,13 @@ fun MainNavigation(sharedUrl: String?, onOpenWebApp: (Long) -> Unit, onFinish: (
             onAddWebApp = { backStack.add(AddWebApp()) },
             onEditWebApp = { id -> backStack.add(EditWebApp(id)) },
             onOpenContainers = { backStack.add(Containers) },
+            onOpenSettings = { backStack.add(Settings) },
           )
         }
         entry<AddWebApp> { key -> AddWebAppScreen(initialUrl = key.initialUrl, onDone = { pop() }) }
         entry<EditWebApp> { key -> EditWebAppScreen(webAppId = key.webAppId, onDone = { pop() }) }
         entry<Containers> { ContainersScreen(onBack = { pop() }) }
+        entry<Settings> { SettingsScreen(onBack = { pop() }) }
       },
   )
 }

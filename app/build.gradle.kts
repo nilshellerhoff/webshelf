@@ -62,6 +62,10 @@ dependencies {
   // Public suffix list for link scope (FR-24)
   implementation(libs.okhttp)
 
+  // Blocklist updates (FR-62), global settings (NFR-5)
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.androidx.datastore.preferences)
+
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)

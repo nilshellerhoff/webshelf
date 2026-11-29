@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.GeolocationPermissions
@@ -21,6 +22,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -42,6 +44,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dagger.hilt.android.AndroidEntryPoint
 import de.hellerhoff.webshelf.R
+import de.hellerhoff.webshelf.blocking.BlockMatcher
+import de.hellerhoff.webshelf.blocking.Blocklist
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.ExternalLinkMode
 import de.hellerhoff.webshelf.data.db.SitePermissionDao
@@ -56,6 +60,7 @@ import de.hellerhoff.webshelf.web.ContainerProfiles
 import de.hellerhoff.webshelf.web.LinkPolicy
 import de.hellerhoff.webshelf.web.UserAgents
 import de.hellerhoff.webshelf.web.metadata.CssColor
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -75,6 +80,7 @@ class WebAppActivity : ComponentActivity() {
   @Inject lateinit var iconStore: IconStore
   @Inject lateinit var maintenance: ContainerMaintenance
   @Inject lateinit var sitePermissionDao: SitePermissionDao
+  @Inject lateinit var blocklist: Blocklist
 
   private var webView: WebView? = null
   private var profile: Profile? = null
@@ -84,6 +90,10 @@ class WebAppActivity : ComponentActivity() {
   private var serviceWorkerBlocker: ServiceWorkerBlocker? = null
   private var popover: PopoverDialog? = null
   private var permissions: SitePermissionController? = null
+
+  // FR-60: read from WebView background threads in shouldInterceptRequest.
+  @Volatile private var blockMatcher: BlockMatcher? = null
+  @Volatile private var firstPartyDomain: String? = null
 
   // Registered as properties so the result launchers exist before the activity is STARTED.
   private val fileChooser = FileChooserController(this)
@@ -124,6 +134,10 @@ class WebAppActivity : ComponentActivity() {
       // Profiles of deleted/cleared containers can only be removed while no WebView in this
       // process uses them, i.e. typically right after a cold start (FR-43, FR-44).
       maintenance.cleanUp()
+      if (app.webApp.blockTrackers) {
+        blockMatcher = blocklist.ensureLoaded()
+        firstPartyDomain = app.webApp.startUrl.toUri().host?.let(LinkPolicy::registrableDomain)
+      }
       val icon = app.webApp.iconPath?.let { iconStore.load(it) }
       showWebApp(app, icon, webViewState)
     }
@@ -268,7 +282,25 @@ class WebAppActivity : ComponentActivity() {
     }
   }
 
+  /**
+   * FR-60: answers requests to blocklisted hosts (and their subdomains) with an empty response.
+   * Main-frame navigations and the web app's own domain are never blocked.
+   */
+  private fun blockIfListed(request: WebResourceRequest): WebResourceResponse? {
+    val matcher = blockMatcher ?: return null
+    if (request.isForMainFrame) return null
+    val host = request.url.host ?: return null
+    if (!matcher.isBlocked(host)) return null
+    if (LinkPolicy.registrableDomain(host) == firstPartyDomain) return null
+    // Off by default; enable with: adb shell setprop log.tag.WebshelfBlock DEBUG
+    if (Log.isLoggable(BLOCK_LOG_TAG, Log.DEBUG)) Log.d(BLOCK_LOG_TAG, "Blocked $host")
+    return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+  }
+
   private inner class MainClient : WebViewClient() {
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+      blockIfListed(request)
+
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
       if (!request.isForMainFrame) return
       val url = request.url.toString()
@@ -305,6 +337,9 @@ class WebAppActivity : ComponentActivity() {
 
   /** Inside the popover everything web stays there; only non-web schemes leave. */
   private inner class PopoverClient : WebViewClient() {
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+      blockIfListed(request)
+
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
       val url = request.url
       return when (url.scheme?.lowercase()) {
@@ -436,6 +471,7 @@ class WebAppActivity : ComponentActivity() {
 
   companion object {
     private const val KEY_WEBVIEW_STATE = "webview_state"
+    private const val BLOCK_LOG_TAG = "WebshelfBlock"
     private const val SCHEME = "webshelf"
     private const val HOST = "app"
 

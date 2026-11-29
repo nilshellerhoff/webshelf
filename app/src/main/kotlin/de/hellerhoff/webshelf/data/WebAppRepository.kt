@@ -54,6 +54,7 @@ constructor(
     startUrl: String,
     metadata: SiteMetadata,
     containerId: Long? = null,
+    blockTrackers: Boolean = true,
   ): WebAppEntity {
     val iconPath = metadata.icon?.let { iconStore.save(it) }
     return db.withTransaction {
@@ -67,6 +68,7 @@ constructor(
           iconPath = iconPath,
           iconMaskable = metadata.iconMaskable && iconPath != null,
           themeColor = metadata.themeColor,
+          blockTrackers = blockTrackers,
         )
       app.copy(id = webAppDao.insert(app))
     }

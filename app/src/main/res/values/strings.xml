@@ -62,6 +62,42 @@
     <string name="containers_delete_message_unused">The container and all its data will be deleted.</string>
     <string name="containers_delete_message_used">The container and all its data will be deleted. Its web apps are kept, each in a new empty container (you will need to log in again).</string>
 
+    <!-- Settings (3.9) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_blocking">Tracker &amp; ad blocking</string>
+    <string name="settings_block_default">Block trackers in new web apps</string>
+    <string name="settings_block_default_hint">Can be changed per web app in its settings.</string>
+    <string name="settings_blocklist">Blocklist</string>
+    <string name="settings_blocklist_loading">Loading…</string>
+    <plurals name="settings_blocklist_bundled">
+        <item quantity="one">%1$d domain · bundled list</item>
+        <item quantity="other">%1$d domains · bundled list</item>
+    </plurals>
+    <plurals name="settings_blocklist_updated_at">
+        <item quantity="one">%1$d domain · updated %2$s</item>
+        <item quantity="other">%1$d domains · updated %2$s</item>
+    </plurals>
+    <string name="settings_update_now">Update now</string>
+    <string name="settings_blocklist_updated">Blocklist updated</string>
+    <string name="settings_blocklist_update_failed">Blocklist update failed</string>
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_export">Export</string>
+    <string name="settings_export_hint">Web apps, containers, icons and settings. Logins and cookies are not included.</string>
+    <string name="settings_export_action">Export</string>
+    <string name="settings_import">Import</string>
+    <string name="settings_import_hint">Adds web apps from a backup. Existing web apps (same start URL) are skipped; containers start empty.</string>
+    <string name="settings_import_action">Import</string>
+    <plurals name="settings_exported">
+        <item quantity="one">Exported %1$d web app</item>
+        <item quantity="other">Exported %1$d web apps</item>
+    </plurals>
+    <string name="settings_imported">Imported %1$d, skipped %2$d</string>
+    <string name="settings_backup_failed">Backup file could not be processed.</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_blocklist">Blocklist: StevenBlack/hosts (MIT license), github.com/StevenBlack/hosts</string>
+    <string name="edit_block_trackers">Block trackers &amp; ads</string>
+    <string name="edit_block_trackers_hint">Host-based blocklist. Doesn’t block ads served from the site itself (e.g. YouTube).</string>
+
     <!-- Shortcuts -->
     <string name="shortcut_disabled">This web app was removed from Webshelf.</string>
 

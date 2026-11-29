@@ -48,6 +48,7 @@ data class EditWebAppUiState(
   val customUserAgent: String = "",
   val forceDark: Boolean = false,
   val externalLinkMode: ExternalLinkMode = ExternalLinkMode.POPOVER,
+  val blockTrackers: Boolean = true,
   val extraAllowedDomains: String = "",
   /** Selected container; null = move to a new container. */
   val containerId: Long? = null,
@@ -108,6 +109,7 @@ constructor(
           forceDark = app.forceDark,
           externalLinkMode = app.externalLinkMode,
           extraAllowedDomains = app.extraAllowedDomains,
+          blockTrackers = app.blockTrackers,
           containerId = app.containerId,
         )
       }
@@ -129,6 +131,8 @@ constructor(
   fun onExternalLinkModeChange(v: ExternalLinkMode) = _uiState.update { it.copy(externalLinkMode = v) }
 
   fun onExtraDomainsChange(v: String) = _uiState.update { it.copy(extraAllowedDomains = v) }
+
+  fun onBlockTrackersChange(v: Boolean) = _uiState.update { it.copy(blockTrackers = v) }
 
   /** Forget all remembered site permission decisions of this web app (FR-23). */
   fun resetPermissions() {
@@ -201,6 +205,7 @@ constructor(
           forceDark = state.forceDark,
           externalLinkMode = state.externalLinkMode,
           extraAllowedDomains = state.extraAllowedDomains.trim(),
+          blockTrackers = state.blockTrackers,
           containerId = state.containerId ?: original.containerId,
         )
       val saved =
@@ -218,6 +223,7 @@ constructor(
           saved.forceDark != original.forceDark ||
           saved.externalLinkMode != original.externalLinkMode ||
           saved.extraAllowedDomains != original.extraAllowedDomains ||
+          saved.blockTrackers != original.blockTrackers ||
           saved.containerId != original.containerId ||
           saved.themeColor != original.themeColor
       maintenance.cleanUp(closeWebAppIds = if (needsRestart) listOf(saved.id) else emptyList())

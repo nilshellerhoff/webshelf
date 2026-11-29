@@ -50,6 +50,7 @@ fun ShelfScreen(
   onAddWebApp: () -> Unit,
   onEditWebApp: (Long) -> Unit,
   onOpenContainers: () -> Unit,
+  onOpenSettings: () -> Unit,
   viewModel: ShelfViewModel = hiltViewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,6 +60,7 @@ fun ShelfScreen(
     onAddWebApp = onAddWebApp,
     onEditWebApp = onEditWebApp,
     onOpenContainers = onOpenContainers,
+    onOpenSettings = onOpenSettings,
     onAddToHomeScreen = viewModel::addToHomeScreen,
     onDelete = viewModel::delete,
   )
@@ -72,6 +74,7 @@ fun ShelfContent(
   onAddWebApp: () -> Unit,
   onEditWebApp: (Long) -> Unit,
   onOpenContainers: () -> Unit,
+  onOpenSettings: () -> Unit,
   onAddToHomeScreen: (Long) -> Unit,
   onDelete: (Long) -> Unit,
 ) {
@@ -93,6 +96,13 @@ fun ShelfContent(
                 onClick = {
                   overflowOpen = false
                   onOpenContainers()
+                },
+              )
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings_title)) },
+                onClick = {
+                  overflowOpen = false
+                  onOpenSettings()
                 },
               )
             }
@@ -240,6 +250,7 @@ private fun ShelfPreview() {
       onAddWebApp = {},
       onEditWebApp = {},
       onOpenContainers = {},
+      onOpenSettings = {},
       onAddToHomeScreen = {},
       onDelete = {},
     )

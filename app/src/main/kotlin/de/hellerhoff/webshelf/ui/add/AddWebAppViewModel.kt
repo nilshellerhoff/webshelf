@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.hellerhoff.webshelf.data.AppSettings
 import de.hellerhoff.webshelf.data.WebAppRepository
 import de.hellerhoff.webshelf.data.db.ContainerEntity
 import de.hellerhoff.webshelf.shortcuts.WebAppShortcuts
@@ -51,6 +52,7 @@ constructor(
   private val repository: WebAppRepository,
   private val fetcher: MetadataFetcher,
   private val shortcuts: WebAppShortcuts,
+  private val settings: AppSettings,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(AddWebAppUiState(canPinShortcut = shortcuts.isPinSupported()))
@@ -128,6 +130,7 @@ constructor(
               startUrl = result.url,
               metadata = meta,
               containerId = state.containerId,
+              blockTrackers = settings.blockTrackersByDefault(),
             )
           if (state.addToHomeScreen) shortcuts.requestPin(app)
           _uiState.update { it.copy(saving = false, saved = true) }

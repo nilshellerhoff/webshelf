@@ -11,3 +11,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class EditWebApp(val webAppId: Long) : NavKey
 
 @Serializable data object Containers : NavKey
+
+@Serializable data object Settings : NavKey
