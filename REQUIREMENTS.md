@@ -36,8 +36,8 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-6** **Share target:** sharing a URL/text containing a URL to Webshelf opens the add flow pre-filled.
 
 ### 3.2 Shelf (main screen)
-- **FR-10** Grid of web apps (icon + title), sorted alphabetically.
-- **FR-11** Tap → open web app (in its own task). Long press → menu: Edit, Add to home screen, Delete.
+- **FR-10** **List** of web apps (not a grid), sorted alphabetically. Each row, from left to right: **icon**, **title**, **edit icon** (opens the edit screen), **three-dot icon** for additional actions.
+- **FR-11** Tap on the row → open web app (in its own task). Three-dot menu → Add to home screen, Delete. (No long-press menu.)
 - **FR-12** Entry points to: Add web app (FAB), Containers, Settings.
 
 ### 3.3 Running a web app
@@ -160,6 +160,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-29 | FR-10/FR-11: shelf changed from grid to list; row = icon, title, edit icon, three-dot menu (Add to home screen, Delete); long-press menu removed | New requirement from user |
 | 2026-11-24 | M4: FR-24 refined — only user-initiated main-frame navigations count as external (keeps SSO flows working), popups always open in the popover; eTLD+1 via OkHttp's public suffix list; FR-23 details (permission dialog + reset, DRM auto-grant, blob downloads unsupported, no camera capture in file picker); FR-55 implemented in edit screen; Room schema v4 (site_permissions). FR-25 found unscheduled → open point 5 | Implementation of M4 |
 | 2026-11-23 | FR-53: web apps with a non-default user agent run without service workers | Bug: Microsoft Teams (Desktop UA) failed with net::ERR_FAILED after login, because its service worker fetched with the mobile WebView UA and got redirected to "unsupported browser". User chose auto-disable over a per-app toggle or re-fetching SW requests |
 | 2026-11-23 | M3: edit screen (FR-50–FR-56, FR-59 added), container picker in add + edit (FR-4, FR-42), container screen (FR-43: clear data = switch to fresh profile, delete moves apps to new containers), web apps now follow system light/dark and FR-56 means "always dark"; data model: `iconSource` replaced by nullable `iconPath` + `iconMaskable`; Room schema v3 | Implementation of M3 |

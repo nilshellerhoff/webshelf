@@ -8,6 +8,7 @@
     <string name="shelf_empty">No web apps yet.\nTap + to add your first one.</string>
     <string name="shelf_add">Add web app</string>
     <string name="shelf_edit">Edit</string>
+    <string name="shelf_edit_cd">Edit %1$s</string>
     <string name="shelf_delete">Delete</string>
     <string name="shelf_delete_title">Delete \"%1$s\"?</string>
     <string name="shelf_delete_message">If no other web app uses its container, the container and all its data (logins, cookies, storage) will be deleted as well.</string>
