@@ -150,7 +150,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 2. Import conflict handling? → **Skip existing (matched by start URL), add new.**
 3. Should a running web app be lockable (biometric) – e.g. for banking? → **Not in v1.**
 4. ~~Package name~~ → resolved: **`de.hellerhoff.webshelf`** (confirmed 2026-11-23).
-5. FR-25 (in-app overflow: reload, copy URL, open in browser, go to start URL, settings) is not part of any milestone yet. → Proposed: add to **M5**.
+5. FR-25 (in-app overflow: reload, copy URL, open in browser, go to start URL, settings) is not part of any milestone. → **Deferred** (user decision 2026-11-29): not in M5; to be scheduled later.
 
 ## 10. Decision Log
 
@@ -160,6 +160,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-11-29 | FR-25 stays unscheduled (not added to M5) | User decision |
 | 2026-11-29 | FR-10/FR-11: shelf changed from grid to list; row = icon, title, edit icon, three-dot menu (Add to home screen, Delete); long-press menu removed | New requirement from user |
 | 2026-11-24 | M4: FR-24 refined — only user-initiated main-frame navigations count as external (keeps SSO flows working), popups always open in the popover; eTLD+1 via OkHttp's public suffix list; FR-23 details (permission dialog + reset, DRM auto-grant, blob downloads unsupported, no camera capture in file picker); FR-55 implemented in edit screen; Room schema v4 (site_permissions). FR-25 found unscheduled → open point 5 | Implementation of M4 |
 | 2026-11-23 | FR-53: web apps with a non-default user agent run without service workers | Bug: Microsoft Teams (Desktop UA) failed with net::ERR_FAILED after login, because its service worker fetched with the mobile WebView UA and got redirected to "unsupported browser". User chose auto-disable over a per-app toggle or re-fetching SW requests |
