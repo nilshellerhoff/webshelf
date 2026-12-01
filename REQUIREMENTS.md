@@ -62,9 +62,13 @@ Audience: **personal use**, no Play Store release planned.
 - **FR-26** Edge-to-edge; system bars tinted with theme color.
 
 ### 3.4 Home-screen shortcuts
-- **FR-30** Pin via `ShortcutManagerCompat.requestPinShortcut` (adaptive icon generated from the fetched/custom icon: maskable icons mapped to the adaptive safe zone, other icons at half size on white, letter icon as fallback). Available from the add flow (FR-5) and the shelf long-press menu.
+- **FR-30** Pin via `ShortcutManagerCompat.requestPinShortcut` (adaptive icon generated from the fetched/custom icon: maskable icons mapped to the adaptive safe zone, other icons on a background per FR-33, letter icon as fallback). Available from the add flow (FR-5) and the shelf three-dot menu (FR-11).
 - **FR-31** Shortcut launches the web app directly in its own task.
 - **FR-32** Editing title/icon updates the shortcut; deleting the web app disables it ("Web app was removed").
+- **FR-33** **Icon background** for non-maskable icons (shelf circle, add/edit preview, shortcut) is derived from the icon, never plain white by default:
+  - Opaque icon edges (rounded corners ignored), uniform color → that edge color, icon drawn large (80 % of the shape) so it blends in.
+  - Opaque icon edges, varied colors (e.g. photos) → icon fills the whole shape.
+  - Transparent edges → icon at 70 % on the site's theme color if it contrasts with the icon (WCAG ratio ≥ 3), otherwise on a tint of the icon's own average color (pastel for dark/colored icons, dark for light icons).
 
 ### 3.5 Containers
 - **FR-40** Container = WebView profile (androidx.webkit `ProfileStore`); fully isolated cookies, storage, cache, service workers.
@@ -162,6 +166,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-12-01 | FR-33 added: icon backgrounds derived from the icon (edge color / full bleed / contrasting theme color or tint) instead of white; FR-30 updated accordingly. Existing pinned shortcuts get the new look when the web app is next edited | User disliked the white icon background; chose "derived from icon" |
 | 2026-11-29 | M5: tracker blocking (FR-57, FR-60–FR-63) and backup (FR-70–FR-72) implemented; open points 1 and 2 resolved with their proposed defaults; Settings screen added (3.9, partial); FR-64 added: YouTube ads are not blocked, host-based blocking only (user chose option 1) | Implementation of M5; user decision on YouTube |
 | 2026-11-29 | FR-25 stays unscheduled (not added to M5) | User decision |
 | 2026-11-29 | FR-10/FR-11: shelf changed from grid to list; row = icon, title, edit icon, three-dot menu (Add to home screen, Delete); long-press menu removed | New requirement from user |

@@ -44,7 +44,7 @@ constructor(@ApplicationContext private val context: Context, private val iconSt
     return ShortcutInfoCompat.Builder(context, shortcutId(app.id))
       .setShortLabel(app.title)
       .setLongLabel(app.title)
-      .setIcon(IconCompat.createWithAdaptiveBitmap(IconRenderer.adaptiveBitmap(bitmap, app.iconMaskable, app.title)))
+      .setIcon(IconCompat.createWithAdaptiveBitmap(IconRenderer.adaptiveBitmap(bitmap, app.iconMaskable, app.title, app.themeColor)))
       .setIntent(WebAppActivity.intent(context, app.id))
       .build()
   }

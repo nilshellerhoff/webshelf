@@ -136,6 +136,7 @@ fun AddWebAppContent(
               title = state.title.ifBlank { state.titlePlaceholder.ifBlank { "?" } },
               bitmap = bitmap,
               maskable = state.iconMaskable,
+              themeColor = state.themeColor,
             )
           }
         }

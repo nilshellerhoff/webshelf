@@ -35,6 +35,8 @@ data class AddWebAppUiState(
   val titlePlaceholder: String = "",
   val icon: Bitmap? = null,
   val iconMaskable: Boolean = false,
+  /** Site theme color; used for the icon preview background (FR-33). */
+  val themeColor: Int? = null,
   val fetching: Boolean = false,
   val canPinShortcut: Boolean = false,
   val addToHomeScreen: Boolean = false,
@@ -91,6 +93,7 @@ constructor(
         titlePlaceholder = suggestion,
         icon = known?.icon,
         iconMaskable = known?.iconMaskable ?: false,
+        themeColor = known?.themeColor,
       )
     }
     if (valid == null || known != null) return
@@ -154,6 +157,7 @@ constructor(
           titlePlaceholder = suggestion,
           icon = meta.icon,
           iconMaskable = meta.iconMaskable,
+          themeColor = meta.themeColor,
         )
       }
       return meta

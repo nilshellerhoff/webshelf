@@ -25,10 +25,10 @@ object IconRenderer {
    * Builds a 108dp-style adaptive icon bitmap (432 px). Adaptive icons only show the inner 72/108
    * of the canvas, so content is scaled into that safe zone:
    * - maskable icons: their 80 % safe zone is mapped onto the visible 72dp area,
-   * - regular icons: drawn at half size on a white background,
+   * - regular icons: placed on a background derived from the icon (FR-33, [IconBackdrops]),
    * - no icon: a letter on a colored background.
    */
-  fun adaptiveBitmap(icon: Bitmap?, maskable: Boolean, title: String): Bitmap {
+  fun adaptiveBitmap(icon: Bitmap?, maskable: Boolean, title: String, themeColor: Int? = null): Bitmap {
     val size = ADAPTIVE_SIZE
     val out = createBitmap(size, size)
     val canvas = Canvas(out)
@@ -49,12 +49,22 @@ object IconRenderer {
         drawCentered(canvas, icon, edge, paint)
       }
       else -> {
-        canvas.drawColor(Color.WHITE)
-        drawCentered(canvas, icon, size * 0.5f, paint)
+        val backdrop = IconBackdrops.analyze(icon, themeColor)
+        canvas.drawColor(backdrop.color)
+        val visible = size * 72f / 108f
+        drawCentered(canvas, icon, visible * scaleFor(backdrop.fill), paint)
       }
     }
     return out
   }
+
+  /** Icon edge relative to the visible shape, shared with the shelf UI. */
+  fun scaleFor(fill: IconBackdrop.Fill): Float =
+    when (fill) {
+      IconBackdrop.Fill.FULL_BLEED -> 1f
+      IconBackdrop.Fill.SEAMLESS -> 0.8f
+      IconBackdrop.Fill.INSET -> 0.7f
+    }
 
   private fun drawCentered(canvas: Canvas, icon: Bitmap, edge: Float, paint: Paint) {
     val c = canvas.width / 2f

@@ -178,7 +178,7 @@ private fun ShelfItem(
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   ListItem(
     leadingContent = {
-      WebAppIcon(title = webApp.title, iconPath = webApp.iconPath, maskable = webApp.iconMaskable, size = 40.dp)
+      WebAppIcon(title = webApp.title, iconPath = webApp.iconPath, maskable = webApp.iconMaskable, themeColor = webApp.themeColor, size = 40.dp)
     },
     headlineContent = { Text(webApp.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     trailingContent = {

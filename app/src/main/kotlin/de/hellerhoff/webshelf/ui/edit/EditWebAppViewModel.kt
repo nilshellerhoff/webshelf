@@ -43,6 +43,8 @@ data class EditWebAppUiState(
   /** Icon currently shown (stored, re-fetched or picked); null = letter icon. */
   val icon: Bitmap? = null,
   val iconMaskable: Boolean = false,
+  /** Site theme color; used for the icon preview background (FR-33). */
+  val themeColor: Int? = null,
   val fetchingIcon: Boolean = false,
   val userAgentMode: UserAgentMode = UserAgentMode.SYSTEM,
   val customUserAgent: String = "",
@@ -104,6 +106,7 @@ constructor(
           startUrl = app.startUrl,
           icon = app.iconPath?.let { path -> iconStore.load(path) },
           iconMaskable = app.iconMaskable,
+          themeColor = app.themeColor,
           userAgentMode = app.userAgentMode,
           customUserAgent = app.customUserAgent.orEmpty(),
           forceDark = app.forceDark,
@@ -159,8 +162,9 @@ constructor(
       val icon = meta.icon
       if (icon != null) iconChange = IconChange.Bitmap(icon, meta.iconMaskable)
       _uiState.update {
-        if (icon != null) it.copy(icon = icon, iconMaskable = meta.iconMaskable, fetchingIcon = false)
-        else it.copy(fetchingIcon = false, message = EditMessage.NoIconFound)
+        if (icon != null)
+          it.copy(icon = icon, iconMaskable = meta.iconMaskable, themeColor = themeColor, fetchingIcon = false)
+        else it.copy(themeColor = themeColor, fetchingIcon = false, message = EditMessage.NoIconFound)
       }
     }
   }

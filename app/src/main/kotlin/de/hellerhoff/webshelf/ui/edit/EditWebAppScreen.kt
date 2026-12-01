@@ -171,6 +171,7 @@ fun EditWebAppContent(
               title = state.title.ifBlank { state.original.title },
               bitmap = bitmap,
               maskable = state.iconMaskable,
+              themeColor = state.themeColor,
               size = 72.dp,
             )
           }
