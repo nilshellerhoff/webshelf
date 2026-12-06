@@ -1,4 +1,4 @@
-# Webshelf
+# <img src="Icon.png" width="48" alt="" valign="middle"> Webshelf
 
 Android App for using websites (almost) as apps. Supports extra features:
 - Add to home screen

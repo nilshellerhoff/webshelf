@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph of the launcher icon (NFR-8) cropped to its bounds, for use inside the app (tinted). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.12"
+        android:scaleY="1.12"
+        android:translateX="-28"
+        android:translateY="-26.45">
+        <path
+            android:pathData="M45.5,39.5 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0"
+            android:strokeWidth="2.6"
+            android:strokeColor="#FF000000" />
+        <path
+            android:pathData="M50.4,39.5 a3.6,8.5 0 1,0 7.2,0 a3.6,8.5 0 1,0 -7.2,0"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FF000000" />
+        <path
+            android:pathData="M45.5,39.5 H62.5"
+            android:strokeWidth="2.2"
+            android:strokeColor="#FF000000" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M40,50 H68 A3,3 0 0,1 71,53 V56 A3,3 0 0,1 68,59 H40 A3,3 0 0,1 37,56 V53 A3,3 0 0,1 40,50 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M36,61 H72 A3,3 0 0,1 75,64 V67 A3,3 0 0,1 72,70 H36 A3,3 0 0,1 33,67 V64 A3,3 0 0,1 36,61 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M33.75,72 H74.25 A1.75,1.75 0 0,1 74.25,75.5 H33.75 A1.75,1.75 0 0,1 33.75,72 Z" />
+    </group>
+</vector>

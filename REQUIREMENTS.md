@@ -116,7 +116,7 @@ Audience: **personal use**, no Play Store release planned.
 - **NFR-5 Persistence:** Room for web apps/containers; icons as files in internal storage; DataStore for global settings.
 - **NFR-6 Security:** no `addJavascriptInterface`; only http(s) loaded in WebViews; HTTP sites allowed only with an explicit per-app warning; activities exported only where required (launcher, shortcut, share).
 - **NFR-7 Architecture:** single module, MVVM/UDF, Hilt, Coroutines/Flow, Navigation 3 for the Shelf UI.
-- **NFR-8 App icon:** adaptive vector icon – a globe resting on two books on a shelf, dark slate `#37474F` on light grey-blue `#ECEFF1`; the glyph doubles as the monochrome (themed icon) layer. Kept simple and muted because launchers show it as a small badge on every pinned web app shortcut.
+- **NFR-8 App icon:** adaptive vector icon – a globe resting on two books on a shelf, dark slate `#37474F` on light grey-blue `#ECEFF1`; the glyph doubles as the monochrome (themed icon) layer. Kept simple and muted because launchers show it as a small badge on every pinned web app shortcut. The glyph (tinted with the content color) also appears left of the title in the shelf's top bar (FR-10), and the icon is shown in the README.
 
 ## 5. Data Model
 
