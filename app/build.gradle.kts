@@ -18,6 +18,11 @@ android {
   }
 
   buildTypes {
+    debug {
+      // Own app ID so debug builds (debug key) install next to the release build (release key).
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-debug"
+    }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

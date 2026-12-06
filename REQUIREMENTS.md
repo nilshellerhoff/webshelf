@@ -117,6 +117,7 @@ Audience: **personal use**, no Play Store release planned.
 - **NFR-6 Security:** no `addJavascriptInterface`; only http(s) loaded in WebViews; HTTP sites allowed only with an explicit per-app warning; activities exported only where required (launcher, shortcut, share).
 - **NFR-7 Architecture:** single module, MVVM/UDF, Hilt, Coroutines/Flow, Navigation 3 for the Shelf UI.
 - **NFR-8 App icon:** adaptive vector icon – a globe resting on two books on a shelf, dark slate `#37474F` on light grey-blue `#ECEFF1`; the glyph doubles as the monochrome (themed icon) layer. Kept simple and muted because launchers show it as a small badge on every pinned web app shortcut. The glyph (tinted with the content color) also appears left of the title in the shelf's top bar (FR-10), and the icon is shown in the README.
+- **NFR-9 Build variants:** release builds use `de.hellerhoff.webshelf` (signed with the personal release key); debug builds use `de.hellerhoff.webshelf.debug`, are labelled "Webshelf Debug" and have an orange icon background, so both can be installed side by side with separate data.
 
 ## 5. Data Model
 
@@ -167,6 +168,7 @@ WebApp += externalLinkMode /* POPOVER | BROWSER | IN_APP */, extraAllowedDomains
 | 2026-11-23 | v0.2: popover default for external links (same container), minSdk 29 + Multi-Profile only, force dark / custom icon / tracker blocking (bundled + weekly update), own Recents task, personal use, auto-delete orphan containers, share target, export/import | User answers to clarification questions |
 | 2026-11-23 | Added AGENTS.md / CLAUDE.md rule to keep this file in sync | Requirements must stay current across agents |
 | 2026-11-23 | Package name `de.hellerhoff.webshelf` confirmed; Stop hook added that reminds agents to update this file when code changes | User confirmation |
+| 2026-12-06 | NFR-9 added: debug builds get their own app ID (`.debug` suffix), label and icon color | Release APK failed to install over a debug build from Android Studio (signature mismatch); user chose side-by-side debug/release |
 | 2026-12-06 | NFR-8 added: app icon "globe on books" (variant A light), replacing the template icon | User chose it from icon proposals; must be unobtrusive as a shortcut badge and hint at a list |
 | 2026-12-01 | FR-33 added: icon backgrounds derived from the icon (edge color / full bleed / contrasting theme color or tint) instead of white; FR-30 updated accordingly. Existing pinned shortcuts get the new look when the web app is next edited | User disliked the white icon background; chose "derived from icon" |
 | 2026-11-29 | M5: tracker blocking (FR-57, FR-60–FR-63) and backup (FR-70–FR-72) implemented; open points 1 and 2 resolved with their proposed defaults; Settings screen added (3.9, partial); FR-64 added: YouTube ads are not blocked, host-based blocking only (user chose option 1) | Implementation of M5; user decision on YouTube |
